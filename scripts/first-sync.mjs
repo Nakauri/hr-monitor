@@ -280,8 +280,11 @@ async function partNote() {
   await until(async () => (await t(page)).canvasDays.find((c) => c.iso === yest), 30000);
   await page.click('#export-report');
   await page.waitForTimeout(800);
+  // The menu opens for the CSV export; only the report has to wait.
+  const custom = await page.evaluate(() => { const b = document.querySelector('#share-menu [data-act="custom"]'), d = document.querySelector('#share-menu [data-act="download"]'); if (d) d.click(); return !!b; });
+  await page.waitForTimeout(300);
   const e = await page.evaluate(() => ({ notice: [...document.querySelectorAll('.notice .msg')].map((n) => n.textContent), menu: !!document.getElementById('share-menu') }));
-  ok(e.notice.includes('This report needs days that are still loading from Drive.') && !e.menu, `T8e Share on yesterday with D-3 loading: notice ${JSON.stringify(e.notice)}, menu ${e.menu}`);
+  ok(e.notice.includes('This report needs days that are still loading from Drive.') && !e.menu && custom, `T8e Share on yesterday with D-3 loading: CSV export offered ${custom}, report says notice ${JSON.stringify(e.notice)}, menu ${e.menu}`);
   // (c) A held day shows the stub, never 'No recordings', then the chart once released.
   drive.release();
   for (const n of filesOfDay(drive.files, X)) drive.hold.add(n);
@@ -289,11 +292,13 @@ async function partNote() {
   await page.waitForTimeout(1200);
   let s = await t(page);
   ok(s.stub.includes(X) && !s.noRec.includes(X), `T8c held day ${X}: stub shown ${s.stub.includes(X)}, 'No recordings' shown ${s.noRec.includes(X)}`);
-  // (g) Share on the held day: the notice, never a menu for another day.
+  // (g) Share on the held day: the menu is about that day, and its report answers with the notice.
   await page.click('#export-report');
   await page.waitForTimeout(800);
+  const head = await page.evaluate(() => { const h = document.getElementById('share-menu-head'), d = document.querySelector('#share-menu [data-act="download"]'), t = h && h.textContent; if (d) d.click(); return String(t); });
+  await page.waitForTimeout(300);
   const g = await page.evaluate(() => ({ notice: [...document.querySelectorAll('.notice .msg')].filter((n) => /still loading/.test(n.textContent)).length, menu: !!document.getElementById('share-menu') }));
-  ok(g.notice >= 1 && !g.menu, `T8g Share on a held day: notice ${g.notice}, menu ${g.menu}`);
+  ok(g.notice >= 1 && !g.menu && new RegExp(' ' + +X.slice(8) + ', ' + X.slice(0, 4)).test(head), `T8g Share on a held day ${X}: menu says ${head}, notice ${g.notice}, menu ${g.menu}`);
   drive.release();
   const filled = await until(async () => (await t(page)).canvasDays.find((c) => c.iso === X), 30000);
   s = await t(page);
