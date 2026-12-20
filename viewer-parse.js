@@ -942,15 +942,81 @@
     return out;
   }
 
+  // ===== CSV export helpers BEGIN =====
+  // Hours picked for every picked day, as merged [from, to) epochs in order. wins: [[a, b]] in minutes of the day, or
+  // null for all day; b at or before a runs past midnight and still belongs to the picked day.
+  function exportWindows(days, wins) {
+    const at = (iso, min) => {
+      const w = dayWindow(iso);
+      if (min % 1440 === 0) return min ? w.end : w.start;
+      const d = new Date(w.start);
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, min).getTime();
+    };
+    const all = [];
+    for (const iso of days) {
+      for (const [a, b] of wins || [[0, 1440]]) all.push(b > a ? [at(iso, a), at(iso, b)] : [at(iso, a), at(isoAddDays(iso, 1), b)]);
+    }
+    all.sort((x, y) => x[0] - y[0]);
+    const out = [];
+    for (const [a, b] of all) {
+      const last = out[out.length - 1];
+      if (!(b > a)) continue;
+      if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+      else out.push([a, b]);
+    }
+    return out;
+  }
+  // Windows cut at every clock hour, so one piece never crosses midnight and never holds the page for long.
+  function exportPieces(windows) {
+    const out = [];
+    for (const [a, b] of windows) {
+      for (let t = a; t < b;) {
+        const d = new Date(t);
+        const next = Math.min(b, t + (60 - d.getMinutes()) * 60000 - d.getSeconds() * 1000 - d.getMilliseconds());
+        out.push([t, next]);
+        t = next;
+      }
+    }
+    return out;
+  }
+  // One legacy recording's readings in time order: { ep, hr, rmssd }, NaN where a value is missing.
+  function fileReadings(filename, text) {
+    const { rows, header } = parseCSV(text);
+    const idx = {};
+    header.forEach((h, i) => { idx[h.trim()] = i; });
+    const elapsedMin = rowElapsedMinFn(rows, idx);
+    const epochAt = rowEpochFn(idx, deriveFileStartEpoch(filename));
+    let pts = [], sorted = true;
+    for (const r of rows) {
+      const t = elapsedMin(r);
+      if (isNaN(t)) continue;
+      const hr = parseFloat(r[idx.hr_bpm]), v = parseFloat(r[idx.rmssd_ms]), rm = v > 0 ? v : NaN;
+      if (isNaN(hr) && isNaN(rm)) continue;
+      const ep = epochAt(r, t);
+      if (!Number.isFinite(ep)) continue;
+      if (pts.length && ep < pts[pts.length - 1][0]) sorted = false;
+      pts.push([ep, hr, rm]);
+    }
+    if (!sorted) pts.sort((a, b) => a[0] - b[0]);
+    return { ep: Float64Array.from(pts, (p) => p[0]), hr: Float64Array.from(pts, (p) => p[1]), rmssd: Float64Array.from(pts, (p) => p[2]) };
+  }
+
   // A CSV text cell: one leading ' keeps a spreadsheet from running it as a formula, quotes keep commas and lines inside.
   function csvTextCell(v) {
     let s = String(v == null ? '' : v);
     if (/^\s*[=+\-@]/.test(s) || /^[\t\r]/.test(s)) s = "'" + s;
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
-  // The readings in a chart range as CSV, one row each, on the clock the page shows. A missing value stays empty.
+  const CSV_HEAD = {
+    second: 'Date,Time,Heart rate (BPM),HRV RMSSD (ms),Beat gaps (ms),Mark,Posture\r\n',
+    minute: 'Date,Time,Average heart rate (BPM),Lowest heart rate (BPM),Highest heart rate (BPM),HRV RMSSD (ms),Mark,Posture\r\n',
+  };
+  // Excel reads a file as UTF-8 only with the byte order mark; plain files go without it.
+  function csvNeedsBom(text) { return /[^\x00-\x7f]/.test(text); }
+  // The readings in a range as CSV, on the clock the page shows. A missing value stays empty.
   // o: hr, rmssd [{ x, y, ep }]; beats Map ep -> 'gap;gap'; marks [{ ep, label }]; posture [{ start, end, posture }] and
-  // lo, hi in chart minutes; originEp, the epoch of minute 0; openEnd leaves hi itself out (a whole day stops at midnight).
+  // lo, hi in minutes; originEp, the epoch of minute 0; openEnd leaves hi itself out (a whole day stops at midnight);
+  // minute: one row a minute instead of one a reading; part: rows only, for a file put together from pieces.
   function readingsCsv(o) {
     const inRange = (x) => x >= o.lo && (o.openEnd ? x < o.hi : x <= o.hi);
     const rows = new Map();
@@ -983,28 +1049,52 @@
       }
       r.marks.push(m.label);
     }
-    const two = (n) => String(n).padStart(2, '0');
     const spans = o.posture || [];
-    const lines = ['Date,Time,Heart rate (BPM),HRV RMSSD (ms),Beat gaps (ms),Mark,Posture'];
-    for (const r of [...rows.values()].sort((a, b) => a.ep - b.ep)) {
-      const d = new Date(r.ep);
+    const list = [...rows.values()].sort((a, b) => a.ep - b.ep);
+    for (const r of list) {
       const sp = spans.find((q) => r.x >= q.start && r.x < q.end);
-      lines.push([
-        d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()),
-        two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()),
-        r.hr == null ? '' : r.hr,
-        r.rmssd == null ? '' : r.rmssd,
-        csvTextCell(o.beats && o.beats.get(r.ep)),
-        csvTextCell(r.marks.join('; ')),
-        csvTextCell(sp && sp.posture),
-      ].join(','));
+      r.posture = sp ? sp.posture : null;
     }
-    const text = lines.join('\r\n') + '\r\n';
-    // Excel reads a file as UTF-8 only with the byte order mark; plain files go without it.
-    return { csv: (/[^\x00-\x7f]/.test(text) ? '\ufeff' : '') + text, readings };
+    const lines = o.minute ? minuteLines(list) : list.map((r) => clockCells(r.ep, true) + ',' + [
+      r.hr == null ? '' : r.hr,
+      r.rmssd == null ? '' : r.rmssd,
+      csvTextCell(o.beats && o.beats.get(r.ep)),
+      csvTextCell(r.marks.join('; ')),
+      csvTextCell(r.posture),
+    ].join(','));
+    const body = lines.length ? lines.join('\r\n') + '\r\n' : '';
+    if (o.part) return { csv: body, readings, rows: lines.length };
+    const text = CSV_HEAD[o.minute ? 'minute' : 'second'] + body;
+    return { csv: (csvNeedsBom(text) ? '\ufeff' : '') + text, readings, rows: lines.length };
   }
+  function clockCells(ep, seconds) {
+    const two = (n) => String(n).padStart(2, '0'), d = new Date(ep);
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ','
+      + two(d.getHours()) + ':' + two(d.getMinutes()) + (seconds ? ':' + two(d.getSeconds()) : '');
+  }
+  function minuteLines(list) {
+    const groups = new Map();
+    for (const r of list) {
+      const k = Math.floor(r.ep / 60000);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(r);
+    }
+    const mean = (a, scale) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * scale) / scale : '');
+    return [...groups].map(([k, g]) => {
+      const hr = g.filter((r) => r.hr != null).map((r) => r.hr), rm = g.filter((r) => r.rmssd != null).map((r) => r.rmssd);
+      return clockCells(k * 60000, false) + ',' + [
+        mean(hr, 10),
+        hr.length ? Math.min(...hr) : '',
+        hr.length ? Math.max(...hr) : '',
+        mean(rm, 100),
+        csvTextCell(g.flatMap((r) => r.marks).join('; ')),
+        csvTextCell([...new Set(g.map((r) => r.posture).filter(Boolean))].join('; ')),
+      ].join(',');
+    });
+  }
+  // ===== CSV export helpers END =====
 
-  const api = { csvTextCell, readingsCsv, sparkBuckets, parseSessionFilename, DATA_JUMP_GAP_MIN, dataJumpGaps, gapsOutsideData, mergeGaps, trimGapsByData, DAY_START_HOUR, localDateKeyFromEpoch, localDateLabel, isoAddDays, dayWindow, dayKeyOf, dayKeysSpanned, HR_SHIFT_DEFAULT, SUMMARY_SCHEMA_V, ELAPSED_MAX_START_MIN, ELAPSED_MAX_DRIFT_MIN, deriveFileStartEpoch, rowEpochFn, parseCSV, elapsedRule, rowElapsedMinFn, rollingTrailingMean, nearestRmssdAt, detectChillsWindows, summarizeCSV };
+  const api = { exportWindows, exportPieces, fileReadings, csvTextCell, CSV_HEAD, csvNeedsBom, readingsCsv, sparkBuckets, parseSessionFilename, DATA_JUMP_GAP_MIN, dataJumpGaps, gapsOutsideData, mergeGaps, trimGapsByData, DAY_START_HOUR, localDateKeyFromEpoch, localDateLabel, isoAddDays, dayWindow, dayKeyOf, dayKeysSpanned, HR_SHIFT_DEFAULT, SUMMARY_SCHEMA_V, ELAPSED_MAX_START_MIN, ELAPSED_MAX_DRIFT_MIN, deriveFileStartEpoch, rowEpochFn, parseCSV, elapsedRule, rowElapsedMinFn, rollingTrailingMean, nearestRmssdAt, detectChillsWindows, summarizeCSV };
   root.AortiViewerParse = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
   // In the parse Worker (the page runs new Worker('./viewer-parse.js?v=' + SUMMARY_SCHEMA_V)): one summary per message.
@@ -1017,6 +1107,7 @@
           root.AortiLocalClock.install(d.zoneTable);
         } else if (d.zoneTable) root.AortiLocalClock.refresh(d.zoneTable);
         if (d.spark) { root.postMessage({ id: d.id, __schemaV: SUMMARY_SCHEMA_V, summary: { __spark: 1, buckets: sparkBuckets(d.fn, d.text) } }); return; }
+        if (d.readings) { root.postMessage({ id: d.id, __schemaV: SUMMARY_SCHEMA_V, summary: { __readings: 1, data: fileReadings(d.fn, d.text) } }); return; }
         root.postMessage({ id: d.id, __schemaV: SUMMARY_SCHEMA_V, summary: summarizeCSV(d.fn, d.text, { quad: d.quad, shift: d.shift }) });
       } catch (err) {
         root.postMessage({ id: d.id, __schemaV: SUMMARY_SCHEMA_V, error: String(err && err.message || err), name: err && err.name });

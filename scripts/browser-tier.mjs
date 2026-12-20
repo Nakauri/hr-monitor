@@ -35,6 +35,7 @@ const TIER = {
   'parse-worker': [VIEWER, [], false],
   'open-cache': [VIEWER, [], false],
   'first-sync': [VIEWER, [], false],
+  'export-view': [VIEWER, [], false],
   'session-time': [/^(hrv_viewer|hr_monitor)\.html$/, [], false],
   'sleep-split': [VIEWER, [], false],
   'health-connect': [new RegExp(VIEWER.source + '|^mobile/src/health-connect\\.js$'), ['--part', 'golden'], false],

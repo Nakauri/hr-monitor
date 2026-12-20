@@ -22,10 +22,11 @@ Search for a title to jump to its section.
 16. Tag management (localStorage-backed, per-session)
 17. Day report (S44) BEGIN
 18. Day report (S44) END
-19. Keyboard nav: ← / → move between adjacent sessions or days
-20. Utilities
-21. Demo mode
-22. Init
+19. Custom CSV export
+20. Keyboard nav: ← / → move between adjacent sessions or days
+21. Utilities
+22. Demo mode
+23. Init
 END SECTION MAP -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0a">
@@ -1514,11 +1515,106 @@ END SECTION MAP -->
       max-height: 40px;
     }
   }
+
+  /* Custom CSV export: calendars on the left, the file on the right; on a phone the file is a bar at the bottom. */
+  .vbar .export-bar { display: none; }
+  .vbar.exporting > :not(.export-bar):not(.bar-spacer):not(.share-btn):not(.syncbar) { display: none; }
+  .vbar.exporting .export-bar { display: inline-flex; }
+  .vbar h1.export-bar { margin: 0 0 0 var(--s2); font: 600 var(--t20)/1.2 var(--ui-face); }
+  #view-export { padding: 0; }
+  .xp-page { display: grid; grid-template-columns: minmax(0, 1fr) 352px; }
+  .xp-cals { padding: var(--s5); }
+  .xp-quick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s5); }
+  .xp-range { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); margin: 0 0 var(--s5); }
+  .xp-range .field input { width: 160px; color-scheme: dark; }
+  .xp-page [hidden] { display: none; }
+  .xp-year + .xp-year { margin-top: var(--s6); }
+  .xp-year-head { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
+  .xp-fold { display: inline-flex; align-items: center; justify-content: center; width: var(--target); height: var(--target); margin-left: -10px; padding: 0; background: transparent; border: 0; border-radius: var(--r-ctl); color: var(--text-dim); cursor: pointer; }
+  .xp-fold svg { transition: transform .2s; }
+  .xp-fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
+  .xp-pick { display: inline-flex; align-items: baseline; gap: var(--s2); width: calc(100% + var(--s2)); min-height: 32px; margin: 0 0 0 calc(var(--s2) * -1); padding: 0 var(--s2); background: transparent; border: 0; border-radius: var(--r-ctl); color: var(--text); font: 600 var(--t16)/32px var(--ui-face); text-align: left; cursor: pointer; }
+  .xp-year-head .xp-pick { flex: 1; width: auto; margin: 0; font-size: var(--t24); line-height: 40px; }
+  .xp-pick:hover, .xp-fold:hover { background: #1c1c1c; }
+  .xp-pick .n { font-size: var(--t14); font-weight: 400; color: var(--text-dim); }
+  .xp-pick[aria-pressed="true"] .n, .xp-pick[aria-pressed="mixed"] .n { color: var(--live); }
+  .xp-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: var(--s5) var(--s6); }
+  .xp-dow, .xp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .xp-dow span { font-size: var(--t12); color: var(--text-dim); text-align: center; line-height: 24px; }
+  .xp-grid { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .xp-day { position: relative; overflow: hidden; text-align: center; height: 32px; padding: 0; border: 0; border-radius: 4px; background: #121d1a; color: var(--text); font: 500 var(--t14)/32px var(--ui-face); font-variant-numeric: tabular-nums; cursor: pointer; }
+  .xp-day::before { content: ""; position: absolute; inset: auto 0 0 0; height: var(--lvl); background: #214036; }
+  .xp-day span { position: relative; }
+  .xp-day:hover { box-shadow: inset 0 0 0 1px var(--live); }
+  .xp-day.on { background: #459078; color: var(--on-fill); font-weight: 700; }
+  .xp-day.on::before { background: var(--live); }
+  .xp-day.none { background: transparent; color: #7b7b7b; cursor: default; }
+  .xp-day.none::before { display: none; }
+  .xp-day.none:hover { box-shadow: none; }
+  .xp-month.off .xp-pick { color: var(--text-dim); cursor: default; }
+  .xp-month.off .xp-pick:hover { background: transparent; }
+  .xp-key { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin-top: var(--s5); color: var(--text-dim); }
+  .xp-key i { display: inline-block; width: 18px; height: 18px; margin-right: var(--s2); border-radius: 3px; vertical-align: -4px; }
+  .xp-key .rec { background: linear-gradient(to top, #214036 60%, #121d1a 60%); }
+  .xp-key .in { background: var(--live); }
+  .xp-rail { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; height: calc(100vh - 56px); border-left: 1px solid var(--border); background: var(--bg-raised); }
+  #viewer-loading.shown ~ #view-export .xp-rail { top: 34px; height: calc(100vh - 56px - 34px); }
+  .xp-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s5); }
+  .xp-rail h2 { margin: 0; font-size: var(--t28); font-weight: 600; line-height: 1.15; text-wrap: balance; }
+  .xp-picks { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+  .xp-more { background: transparent; border: 0; padding: 0 var(--s2); min-height: var(--target); color: var(--text); font: 500 var(--t14)/1.2 var(--ui-face); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  #xp-addwin { padding-left: 0; }
+  .xp-rail .segmented > button:focus-visible { box-shadow: var(--focus-ring); }
+  .xp-lab { display: block; margin-bottom: var(--s2); font-weight: 600; font-size: var(--t16); }
+  .xp-strip { position: relative; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; gap: 2px; height: 72px; margin-top: var(--s4); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  .xp-strip div { height: 100%; display: flex; align-items: flex-end; border-radius: 2px; background: rgba(255, 255, 255, .03); }
+  .xp-strip div i { display: block; width: 100%; border-radius: 2px; background: rgba(93, 202, 165, .28); }
+  .xp-strip div.on i { background: var(--live); }
+  .xp-ticks { display: flex; justify-content: space-between; margin-top: var(--s1); font-size: var(--t12); color: var(--text-dim); }
+  .xp-win { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) var(--target); align-items: center; gap: var(--s2); margin-top: var(--s3); }
+  .xp-win input { width: 100%; padding: 0 var(--s2); color-scheme: dark; }
+  .xp-win .late { grid-column: 1 / -1; color: var(--text-dim); margin-top: calc(var(--s1) * -1); }
+  .xp-note { margin: var(--s2) 0 0; color: var(--text-dim); text-wrap: balance; }
+  .xp-note.warn { color: var(--stage-3); }
+  .xp-foot { padding: var(--s4) var(--s5) var(--s5); border-top: 1px solid var(--border); }
+  .xp-foot .xp-note { margin: 0 0 var(--s3); }
+  .xp-nums { display: flex; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s3); }
+  .xp-nums b { font-weight: 600; }
+  .xp-prog { height: 4px; margin: 0 0 var(--s3); border-radius: 2px; background: var(--border); overflow: hidden; }
+  .xp-prog i { display: block; height: 100%; width: 100%; background: var(--live); transform: scaleX(0); transform-origin: left center; }
+  .xp-sum { display: none; }
+  @media (max-width: 899px) {
+    .vbar.exporting { padding: 0 var(--s3); }
+    .vbar.exporting .share-btn .lbl { display: none; }
+    .vbar.exporting .share-btn { min-width: 44px; justify-content: center; }
+    .xp-page { display: block; }
+    .xp-cals { padding: var(--s4) var(--s4) 190px; }
+    .xp-months { grid-template-columns: 1fr; gap: var(--s5); }
+    .xp-day { height: 44px; line-height: 44px; font-size: var(--t16); }
+    .xp-pick { min-height: 44px; line-height: 44px; }
+    .xp-win input::-webkit-calendar-picker-indicator { display: none; }
+    .xp-range .field, .xp-range .field input { flex: 1 1 130px; width: 100%; }
+    .xp-key .wide { display: none; }
+    #viewer-loading.shown ~ #view-export .xp-rail, .xp-rail { position: fixed; inset: auto 0 0 0; height: auto; max-height: calc(100dvh - 72px); z-index: 20; border-left: 0; border-top: 1px solid var(--border-control); border-radius: 16px 16px 0 0; box-shadow: var(--shadow-3); }
+    .xp-body { display: none; padding: var(--s2) var(--s4) var(--s4); }
+    .xp-rail.open .xp-body { display: flex; }
+    .xp-rail.open .xp-body:not(:has(.chip-removable)) > :first-child { display: none; }
+    .xp-foot { padding: var(--s2) var(--s4) max(var(--s4), env(safe-area-inset-bottom)); border-top: 0; }
+    .xp-rail.open .xp-foot { border-top: 1px solid var(--border); padding-top: var(--s4); }
+    .xp-sum { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-height: 56px; padding: var(--s2) var(--s4) 0; background: transparent; border: 0; color: var(--text); font: 600 var(--t16)/1.3 var(--ui-face); text-align: left; cursor: pointer; }
+    .xp-sum svg { flex: 0 0 auto; transition: transform .2s; transform: rotate(180deg); }
+    .xp-rail.open .xp-sum svg { transform: none; }
+    .xp-rail.open h2 { display: none; }
+    .xp-rail.open .xp-sum { font-size: var(--t20); }
+  }
+  @media (prefers-reduced-motion: reduce) { .xp-fold svg, .xp-sum svg { transition: none; } }
 </style>
 </head>
 <body>
 
 <header class="app-bar vbar ui" id="app-bar">
+  <button class="btn icon export-bar" id="export-back" type="button" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1 class="export-bar">Custom CSV export</h1>
   <a class="brand" href="/" aria-label="aorti.ca home">
     <svg class="aorti-nav-mark" viewBox="0 0 1779 1642" aria-hidden="true">
       <path d="M335.246 1288.39H597.239V1501.89H30.0461C6.76784 1501.89 -7.64139 1476.53 4.27458 1456.54L233.18 1072.39H441.775L335.246 1288.39ZM1774.22 1456.54C1786.14 1476.53 1771.73 1501.89 1748.45 1501.89H1181.24V1288.39H1444.25C1444.25 1288.39 1393.32 1190.51 1329.4 1072.39H1545.31L1774.22 1456.54ZM863.476 14.6427C875.11 -4.88088 903.383 -4.88093 915.018 14.6427L1429.12 877.393H1317.25L1304.25 850.394L1303.84 849.757C1286.76 823.042 1278.22 809.685 1266.5 810.385C1254.78 811.085 1247.89 825.364 1234.11 853.922L1222.79 877.393H1221.48C1210.32 857.809 1199.36 838.817 1188.78 820.774L1142.99 690.123C1126.2 642.237 1117.81 618.293 1103.28 618.629C1090.01 618.936 1082.79 639.236 1070.55 679.784C1046.68 675.779 974.839 465.032 921.527 342.432C913.121 305.965 906.446 287.643 894.512 287.215C887.644 286.969 882.089 292.76 876.513 304.539L876.248 304.395L875.4 306.964C869.736 319.716 863.963 338.625 856.69 363.64L790.748 563.395C762.975 661.556 740.801 631.976 712.248 588.395L712.156 588.403C710.618 584.591 708.986 582.083 707.116 580.781C700.623 576.259 692.074 575.99 685.31 580.095C681.914 582.156 679.005 587.924 675.801 597.869L537.945 877.393H349.377L863.476 14.6427Z" fill="#ffffff"/>
@@ -1613,6 +1709,7 @@ END SECTION MAP -->
   <div id="view-day" class="view hidden"></div>
   <div id="view-week" class="view hidden"></div>
   <div id="view-all" class="view hidden"></div>
+  <div id="view-export" class="view ui hidden"></div>
 </main>
 
 <script src="./diagnostics.js"></script>
@@ -1621,7 +1718,7 @@ END SECTION MAP -->
 (function() {
   'use strict';
   // Parsing helpers live in viewer-parse.js (loaded in <head>).
-  const { sparkBuckets, parseSessionFilename, gapsOutsideData, mergeGaps, localDateLabel, isoAddDays, dayWindow, dayKeyOf, dayKeysSpanned, HR_SHIFT_DEFAULT, SUMMARY_SCHEMA_V, deriveFileStartEpoch, rowEpochFn, parseCSV, elapsedRule, rowElapsedMinFn, detectChillsWindows, summarizeCSV } = AortiViewerParse;
+  const { sparkBuckets, parseSessionFilename, gapsOutsideData, mergeGaps, localDateLabel, isoAddDays, dayWindow, dayKeyOf, dayKeysSpanned, HR_SHIFT_DEFAULT, SUMMARY_SCHEMA_V, deriveFileStartEpoch, rowEpochFn, parseCSV, elapsedRule, rowElapsedMinFn, detectChillsWindows, summarizeCSV, exportWindows, exportPieces, readingsCsv } = AortiViewerParse;
 
   // ===== Constants =====
   const IDB_NAME = 'hr_monitor_kv';
@@ -1845,6 +1942,7 @@ END SECTION MAP -->
   // Every root by age, oldest first; legacy files are listed from all of them, months from the oldest.
   let driveRootIds = [];
   let driveFilesByName = new Map(); // filename -> { id, modifiedTime }
+  let driveListed = false;          // Drive has answered with its file list since sign-in
   let driveMetaCache = {};          // persistent companion to IndexedDB text store
   let driveRefreshing = false;
 
@@ -2071,6 +2169,7 @@ END SECTION MAP -->
         driveFolderId = null;
         backfillStop('auth');
         driveFilesByName = new Map();
+        driveListed = false;
         setDriveProgress('');
         if (cloud.signin) { cloud.signin = false; hideLoader(); paintCloud(); }
       }
@@ -2270,6 +2369,9 @@ END SECTION MAP -->
       }
     }
     driveFilesByName = files;
+    driveListed = true;
+    // The export calendar shows days still on Drive as soon as the list is in.
+    if (typeof parseHash === 'function' && parseHash().view === 'export' && Object.keys(sessionsIndex).length) renderExport();
     return files;
   }
 
@@ -2502,7 +2604,7 @@ END SECTION MAP -->
     await loadSessions({ reusePhone: true });
     const { view, arg } = parseHash();
     const day = view === 'day' ? (arg || shownDay) : null;
-    if (w.poll || (day && w.days.has(day)) || (w.batch && ['month', 'week', 'all', 'index'].includes(view))) await routeKeepScroll();
+    if (w.poll || (day && w.days.has(day)) || (w.batch && ['month', 'week', 'all', 'index', 'export'].includes(view))) await routeKeepScroll();
   }
 
   // Two-way sync. Reconciles Drive + local folder in both directions:
@@ -3593,6 +3695,7 @@ END SECTION MAP -->
   let legacyShadow = {};
   let precedenceTrim = new Set();
   let precedenceHide = new Set();
+  let recordingNames = new Set(); // every recording file held here at the last load
   const recordingSizes = {};
   const SEG_IDX_DB = 'hrv_viewer_segidx';
   const SEG_IDX_STORE = 'seg-index';
@@ -3887,6 +3990,7 @@ END SECTION MAP -->
 
     // Group by the viewer day of startEpoch (not the filename, which is UTC for web and local for
     // Android). A session that crosses a day start lands on every day it touches.
+    recordingNames = new Set(allNames);
     sessionsByDate = {};
     const futureCutoff = Date.now() + 86400000;
     for (const fn of Object.keys(sessionsIndex)) {
@@ -4402,6 +4506,7 @@ END SECTION MAP -->
     if (view !== 'session' && view !== 'day' && typeof clearAutoPoll === 'function') clearAutoPoll();
     if (view !== 'session' && view !== 'day' && markersSheet && !markersSheet.closed) markersSheet.close('route');
     if (view !== 'session' && view !== 'day' && layersSheet && !layersSheet.closed) layersSheet.close('route');
+    if (view !== 'export') xpCancel();
     switch (view) {
       case 'index': renderIndex(); showOnly('view-index'); break;
       case 'session': await renderSession(arg); showOnly('view-session'); break;
@@ -4409,6 +4514,7 @@ END SECTION MAP -->
       case 'day': showOnly('view-day'); await renderDay(arg); break;
       case 'week': renderWeek(arg); showOnly('view-week'); break;
       case 'all': renderAll(); showOnly('view-all'); break;
+      case 'export': renderExport(); showOnly('view-export'); break;
       default: renderIndex(); showOnly('view-index');
     }
     syncBarNav(view, arg);
@@ -4442,8 +4548,9 @@ END SECTION MAP -->
     const share = document.getElementById('export-report');
     if (share) {
       const phone = window.matchMedia('(max-width: 768px)').matches;
-      share.classList.toggle('primary', !phone);
-      share.classList.toggle('ghost', phone);
+      const exporting = bar.classList.contains('exporting');
+      share.classList.toggle('primary', !phone && !exporting);
+      share.classList.toggle('ghost', phone && !exporting);
     }
     bar.classList.remove('tight-0', 'tight-1', 'tight-2', 'tight-mon', 'tight-4', 'tight-5');
     for (const c of ['tight-0', 'tight-1', 'tight-2', 'tight-mon', 'tight-5', 'tight-4']) {
@@ -4459,10 +4566,11 @@ END SECTION MAP -->
     // isNativeApp here means the app without the PDF path.
     const isNativeApp = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) && !rptNativeOk();
     if (exportBtn) exportBtn.hidden = isNativeApp || id === 'empty-state';
-    ['empty-state', 'view-index', 'view-session', 'view-month', 'view-day', 'view-week', 'view-all'].forEach(v => {
+    ['empty-state', 'view-index', 'view-session', 'view-month', 'view-day', 'view-week', 'view-all', 'view-export'].forEach(v => {
       const el = document.getElementById(v);
       if (el) el.classList.toggle('hidden', v !== id);
     });
+    document.getElementById('app-bar').classList.toggle('exporting', id === 'view-export');
     if (id === 'empty-state') document.getElementById('empty-state').style.display = 'flex';
     else { const es = document.getElementById('empty-state'); if (es) es.style.display = 'none'; }
   }
@@ -7312,6 +7420,7 @@ END SECTION MAP -->
   function rptDayIso() {
     const { view, arg } = parseHash();
     if (view === 'day' && arg && sessionsByDate[arg]) return arg;
+    if (view === 'export' && xp.day && sessionsByDate[xp.day]) return xp.day;
     if (view === 'session' && arg && sessionsIndex[arg] && sessionsIndex[arg].startEpoch) {
       const k = sessionLocalDateKey(sessionsIndex[arg], parseSessionFilename(arg));
       if (sessionsByDate[k]) return k;
@@ -8474,9 +8583,11 @@ END SECTION MAP -->
         .concat([['share', 'Share report', '<path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/>']])
       : [['download', 'Download report (PDF)', '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>']];
     const head = '<div class="share-menu-head" id="share-menu-head"><span>Day report, ' + rptEsc(label) + '</span><span class="share-menu-count" data-pages="' + count + '">' + rptPlural(count, 'page') + '</span></div>';
-    const itemsHtml = items.map(([act, text, path]) => '<button type="button" role="menuitem" data-act="' + act + '" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg><span>' + text + '</span></button>').join('');
+    const itemsHtml = items.map(([act, text, path]) => '<button type="button" role="menuitem" data-act="' + act + '" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg><span>' + text + '</span></button>').join('')
+      + '<div role="separator"></div><button type="button" role="menuitem" data-act="custom" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M4 15h16M10 10v10"/></svg><span>Custom CSV export</span></button>';
     const run = (act) => {
       rptCloseMenu(true);
+      if (act === 'custom') { openExport(iso); return; }
       if (act === 'share' || act === 'save') rptShare(iso, act); else rptDownload(iso).catch(e => { console.warn('[report] print failed', e); UI.notice({ kind: 'error', text: 'Could not build the report.' }); rptClear(); });
     };
     const phone = window.matchMedia('(max-width: 768px)').matches;
@@ -8515,6 +8626,658 @@ END SECTION MAP -->
   }
   window.__aortiReport = { model: (iso, o) => rptModel(iso || rptDayIso(), o), recordingModel: async (fn) => { const s = sessionsIndex[fn]; return s ? s61Result(s, await loadFullSession(fn)).d : null; }, prepare: (iso, o) => rptPrepare(iso || rptDayIso(), o), pageCount: async (iso) => rptPageCount(await rptModel(iso || rptDayIso(), { sleep: false })), dayIso: () => rptDayIso(), clear: rptClear, share: (iso) => rptShare(iso || rptDayIso(), 'share'), save: (iso) => rptShare(iso || rptDayIso(), 'save') };
   // ===== Day report (S44) END =====
+
+  // ===== Custom CSV export =====
+  // Pick any days and hours, then save them as one CSV. Opened from the Share menu.
+  // checks: scripts/readings-csv.test.cjs (rows), scripts/export-view.mjs (clicks, Drive, phone).
+  const XP_EXCEL_ROWS = 1048575; // Excel holds 1,048,576 rows; one is the header.
+  // Measured on real recordings: CSV bytes a row, and stored bytes a reading in hourly and legacy files.
+  const XP_BYTES = { s: 39, m: 40 }, XP_SEG_BYTES = 24.3, XP_LEGACY_BYTES = 56.5, XP_LEGACY_MS = 1090;
+  // The app's file picker stores the whole text twice as 4 bytes a character; Android stops the app past 1 MB.
+  const XP_APP_CHARS = 200000;
+  const XP_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const XP_X = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const XP_DOWN = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  // day: the day it opened on; back: opened from a view in this visit; cov: day -> { h: minutes by clock hour, r: readings a minute, extra, unknown }.
+  const xp = { day: null, back: false, sel: new Set(), some: false, wins: [[20 * 60, 21 * 60]], row: 's', allPicks: false, cov: new Map(), days: [], calHtml: '', runs: [], show: false, job: null, done: null, drag: null, skip: false };
+  const xpQ = (s) => document.querySelector('#view-export ' + s);
+  const xpAll = (s) => [...document.querySelectorAll('#view-export ' + s)];
+  const xpInt = (n) => Math.round(n).toLocaleString('en-CA');
+  const xpPlural = (n, w) => xpInt(n) + ' ' + w + (n === 1 ? '' : 's');
+  const xpSize = (bytes) => (bytes < 1e6 ? Math.max(1, Math.round(bytes / 1000)) + ' KB' : (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0) + ' MB');
+  const xpShort = (d) => XP_MONTHS[+d.slice(5, 7) - 1].slice(0, 3) + ' ' + +d.slice(8);
+  const xpClock = (m) => { m %= 1440; const h = Math.floor(m / 60), q = m % 60; return (h % 12 || 12) + (q ? ':' + String(q).padStart(2, '0') : '') + (h < 12 ? '\u00a0am' : '\u00a0pm'); };
+  const xpTime = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const xpMonth = (k) => xp.days.filter((d) => d.startsWith(k));
+  // Days in a row as one name; years only when the list leaves this year.
+  function xpStretches(days) {
+    const out = [];
+    for (const d of [...days].sort()) {
+      const last = out[out.length - 1];
+      if (last && isoAddDays(last[last.length - 1], 1) === d) last.push(d); else out.push([d]);
+    }
+    const thisYear = localDateKeyToday().slice(0, 4);
+    return out.map((r) => {
+      const a = r[0], b = r[r.length - 1], y = a.slice(0, 4) === thisYear ? '' : ', ' + a.slice(0, 4);
+      return { at: a, d: r, t: (a === b ? xpShort(a) : xpShort(a) + ' to ' + (a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : xpShort(b))) + y };
+    });
+  }
+
+  function openExport(iso) {
+    xp.day = iso;
+    xp.back = parseHash().view !== 'export';
+    xp.sel = new Set(iso ? [iso] : []);
+    xp.done = null;
+    xp.show = true;
+    setHash('export');
+  }
+  function closeExport() {
+    if (xp.back) { xp.back = false; history.back(); } else setHash(xp.day ? 'day/' + xp.day : 'day');
+  }
+
+  // Drive files whose current copy is not in this browser (or is not read into the index yet).
+  function xpMissing() {
+    const out = [];
+    for (const [name, meta] of driveFilesByName) {
+      if (segSource.get(name) === 'phone') continue;
+      const c = recordingNames.has(name) && driveMetaCache[name];
+      if (c && c.id === meta.id && c.modifiedTime === meta.modifiedTime && String(c.size) === String(meta.size)) continue;
+      const key = drivePullKey(name, meta).key, size = Number(meta.size) || 0;
+      if (!key || size < 200) continue;
+      const seg = isSegmentName(name);
+      // A legacy file runs at least as long as its size says; gaps can stretch it, up to its last change.
+      const ms = seg ? Math.min(3600000, size / XP_SEG_BYTES * 1000) : size / XP_LEGACY_BYTES * XP_LEGACY_MS;
+      const latest = seg ? key + 3600000 : Math.max(key + ms, Math.min(Date.parse(meta.modifiedTime) || 0, key + 10 * 86400000));
+      out.push({ name, meta, seg, from: key, to: key + ms, latest });
+    }
+    return out;
+  }
+  // Minutes recorded in each clock hour: from the sessions already indexed, and from file sizes for hours still on Drive.
+  function xpCoverage() {
+    const cov = new Map();
+    const day = (iso) => { let c = cov.get(iso); if (!c) cov.set(iso, c = { h: new Array(24).fill(0), r: new Array(24).fill(0), extra: 0, unknown: false }); return c; };
+    const spans = [];
+    // A recording being read again has no index entry for a moment; its day stays on the calendar.
+    for (const [d, fns] of Object.entries(sessionsByDate)) if (fns.some((fn) => !sessionsIndex[fn])) day(d).unknown = true;
+    for (const fn of new Set(Object.values(sessionsByDate).flat())) {
+      const s = sessionsIndex[fn];
+      const a = s && s.hrCount ? sessionStartEpoch(s, parseSessionFilename(fn)) : 0;
+      if (!a || !s.duration) continue;
+      const own = [];
+      let at = 0, min = 0;
+      for (const g of mergeGaps(s.connGaps || [])) { if (g.start > at) own.push([a + at * 60000, a + g.start * 60000]); at = Math.max(at, g.end); }
+      if (s.duration > at) own.push([a + at * 60000, a + s.duration * 60000]);
+      for (const [p, q] of own) min += (q - p) / 60000;
+      const rate = Math.min(60, s.hrCount / Math.max(1, min));
+      for (const [p] of exportPieces(own)) { const c = day(dayKeyOf(p)), h = new Date(p).getHours(); c.r[h] = Math.max(c.r[h], rate); }
+      spans.push(...own);
+    }
+    for (const [a, b] of exportPieces(mergeSpans(spans))) {
+      const c = day(dayKeyOf(a)), h = new Date(a).getHours();
+      c.h[h] = Math.min(60, c.h[h] + (b - a) / 60000);
+    }
+    for (const x of xpMissing()) {
+      if (x.seg) { const c = day(dayKeyOf(x.from)), h = new Date(x.from).getHours(); c.h[h] = Math.max(c.h[h], (x.to - x.from) / 60000); continue; }
+      for (const [a, b] of exportPieces([[x.from, x.to]])) { const c = day(dayKeyOf(a)); c.extra += (b - a) / 60000; c.unknown = true; }
+    }
+    return cov;
+  }
+
+  function renderExport() {
+    const root = document.getElementById('view-export');
+    if (!root.firstChild) { root.innerHTML = xpShell(); xpBind(root); }
+    if (!xp.day) { xp.day = rptDayIso(); if (xp.day) xp.sel.add(xp.day); }
+    xp.cov = xpCoverage();
+    xp.days = [...xp.cov.keys()].sort();
+    for (const d of [...xp.sel]) if (!xp.cov.has(d)) xp.sel.delete(d);
+    const html = xpCalendars();
+    if (html !== xp.calHtml) {
+      const folded = new Set(xpAll('.xp-fold[aria-expanded="false"]').map((b) => b.dataset.y));
+      xpQ('#xp-years').innerHTML = html;
+      xp.calHtml = html;
+      for (const b of xpAll('.xp-fold')) if (folded.has(b.dataset.y)) xpFold(b, false);
+    }
+    xpPaintWins();
+    xpPaint();
+    if (!xp.show) return;
+    xp.show = false;
+    requestAnimationFrame(() => {
+      const d = xpQ('.xp-day.on'), r = d && d.getBoundingClientRect();
+      if (r && (r.top < 60 || r.bottom > innerHeight - 160)) d.scrollIntoView({ block: 'center' });
+    });
+  }
+  function xpShell() {
+    const day = xp.day || localDateKeyToday();
+    return `<div class="xp-page">
+      <section class="xp-cals" aria-label="Days">
+        <div class="xp-quick" id="xp-quick">
+          <button class="chip" type="button" data-q="all">All time</button>
+          <button class="chip" type="button" data-q="7">Last 7 days</button>
+          <button class="chip" type="button" data-q="30">Last 30 days</button>
+          <button class="chip" type="button" data-q="range" aria-expanded="false" aria-controls="xp-range">Between dates</button>
+          <button class="chip" type="button" data-q="clear">Clear</button>
+        </div>
+        <div class="xp-range" id="xp-range" hidden>
+          <div class="field"><label for="xp-d1">From</label><input type="date" id="xp-d1" value="${day.slice(0, 8)}01"></div>
+          <div class="field"><label for="xp-d2">To</label><input type="date" id="xp-d2" value="${day}"></div>
+          <button class="btn" type="button" id="xp-addrange">Add these days</button>
+        </div>
+        <div id="xp-years"></div>
+        <div class="xp-key">
+          <span><i class="rec"></i>Recorded, fuller means more hours</span>
+          <span><i class="in"></i>In your file</span>
+          <span class="wide">Drag across days to pick a stretch.</span>
+        </div>
+      </section>
+      <aside class="xp-rail" id="xp-rail" aria-label="Your file">
+        <button class="xp-sum" type="button" id="xp-sum" aria-expanded="false" aria-controls="xp-body"><span></span>${XP_DOWN}</button>
+        <div class="xp-body" id="xp-body">
+          <div><h2 id="xp-title"></h2><div class="xp-picks" id="xp-picks"></div></div>
+          <div>
+            <span class="xp-lab" id="xp-lh">Hours of each day</span>
+            <div class="segmented" role="group" aria-labelledby="xp-lh"><button type="button" data-h="all">All day</button><button type="button" data-h="some">Only some hours</button></div>
+            <div id="xp-hours" hidden>
+              <div class="xp-strip" id="xp-strip" aria-hidden="true"></div>
+              <div class="xp-ticks" aria-hidden="true"><span>12 am</span><span>6 am</span><span>noon</span><span>6 pm</span><span>12 am</span></div>
+              <div id="xp-wins"></div>
+              <button class="xp-more" type="button" id="xp-addwin">Add more hours</button>
+            </div>
+          </div>
+          <div>
+            <span class="xp-lab" id="xp-lr">One row for every</span>
+            <div class="segmented" role="group" aria-labelledby="xp-lr"><button type="button" data-r="s">Second</button><button type="button" data-r="m">Minute</button></div>
+            <p class="xp-note" id="xp-rownote"></p>
+          </div>
+        </div>
+        <div class="xp-foot">
+          <div class="xp-prog" id="xp-prog" hidden><i></i></div>
+          <div class="xp-nums" id="xp-nums" role="status"></div>
+          <p class="xp-note warn" id="xp-applimit" hidden>Too big for the phone app. Pick fewer hours, use one row a minute, or save it on a computer.</p>
+          <button class="btn primary block" type="button" id="xp-save">Save CSV</button>
+        </div>
+      </aside>
+    </div>`;
+  }
+  function xpCalendars() {
+    const today = localDateKeyToday();
+    return [...new Set(xp.days.map((d) => d.slice(0, 4)))].reverse().map((y) => {
+      const inYear = xp.days.filter((d) => d.startsWith(y));
+      const first = +inYear[0].slice(5, 7), last = y === today.slice(0, 4) ? +today.slice(5, 7) : +inYear[inYear.length - 1].slice(5, 7);
+      let h = '<div class="xp-year"><div class="xp-year-head"><button class="xp-fold" type="button" data-y="' + y + '" aria-expanded="true" aria-label="Months of ' + y + '">' + XP_DOWN + '</button>'
+        + '<button class="xp-pick" type="button" data-k="' + y + '">' + y + ' <span class="n"></span></button></div><div class="xp-months">';
+      for (let m = last; m >= first; m--) {
+        const k = y + '-' + String(m).padStart(2, '0'), n = new Date(+y, m, 0).getDate(), lead = new Date(+y, m - 1, 1).getDay(), has = xpMonth(k).length;
+        h += '<div class="xp-month' + (has ? '' : ' off') + '"><button class="xp-pick" type="button" data-k="' + k + '"' + (has ? '' : ' disabled') + '>' + XP_MONTHS[m - 1] + ' <span class="n"></span></button>'
+          + '<div class="xp-dow" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="xp-grid">';
+        for (let d = 1; d <= n; d++) {
+          const iso = k + '-' + String(d).padStart(2, '0'), c = xp.cov.get(iso), at = d === 1 && lead ? 'grid-column-start:' + (lead + 1) + ';' : '';
+          if (!c) { h += '<div class="xp-day none" style="' + at + '"><span>' + d + '</span></div>'; continue; }
+          const min = c.h.reduce((a, b) => a + b, 0), hrs = Math.round(min / 60);
+          // A legacy file still on Drive: the day was recorded, its hours are not known yet, so no level is drawn.
+          const known = min > 0 && !c.unknown, say = known ? (hrs ? xpPlural(hrs, 'hour') : 'under 1 hour') + ' recorded' : 'recorded';
+          h += '<button type="button" class="xp-day" data-d="' + iso + '" title="' + (known ? (hrs || 'Under 1') + ' of 24 hours' : 'Recorded, not read yet') + '" aria-label="' + XP_MONTHS[m - 1] + ' ' + d + ', ' + say + '" style="' + at
+            + '--lvl:' + (known ? Math.max(8, Math.round(hrs / 24 * 100)) : 0) + '%"><span>' + d + '</span></button>';
+        }
+        h += '</div></div>';
+      }
+      return h + '</div></div>';
+    }).join('');
+  }
+
+  // What is picked, as the fewest names: whole years, whole months, then stretches of days.
+  function xpRuns() {
+    const left = new Set(xp.sel), out = [], thisYear = localDateKeyToday().slice(0, 4);
+    const whole = (len, name) => {
+      for (const k of new Set(xp.days.map((d) => d.slice(0, len)))) {
+        const a = xpMonth(k);
+        if (!a.every((d) => left.has(d))) continue;
+        out.push({ at: a[0], t: name(k), d: a });
+        a.forEach((d) => left.delete(d));
+      }
+    };
+    whole(4, (k) => 'All of ' + k);
+    whole(7, (k) => XP_MONTHS[+k.slice(5) - 1] + (k.slice(0, 4) === thisYear ? '' : ' ' + k.slice(0, 4)));
+    return out.concat(xpStretches(left)).sort((a, b) => (a.at < b.at ? 1 : -1));
+  }
+  // Recorded minutes and readings in the picked days and hours, from the coverage alone.
+  function xpCount() {
+    let min = 0, sec = 0;
+    const rate = (c, h) => c.r[h] || 60;
+    if (!xp.some) {
+      for (const d of xp.sel) { const c = xp.cov.get(d); min += Math.min(1440, c.h.reduce((a, b) => a + b, 0) + c.extra); sec += c.h.reduce((a, b, h) => a + b * rate(c, h), 0) + c.extra * 60; }
+      return { min: Math.round(min), sec: Math.round(sec) };
+    }
+    const took = new Map();
+    const take = (d, from, to) => {
+      if (!xp.cov.has(d)) return;
+      let t = took.get(d);
+      if (!t) took.set(d, t = new Uint8Array(1440));
+      t.fill(1, from, to);
+    };
+    for (const d of xp.sel) for (const [a, b] of xp.wins) { if (a < b) take(d, a, b); else { take(d, a, 1440); take(isoAddDays(d, 1), 0, b); } }
+    took.forEach((t, d) => { const c = xp.cov.get(d); t.forEach((v, i) => { if (!v) return; const h = Math.floor(i / 60), m = Math.min(1, c.h[h] / 60 + c.extra / 1440); min += m; sec += m * rate(c, h); }); });
+    return { min: Math.round(min), sec: Math.round(sec) };
+  }
+  function xpHourOn(h) {
+    return !xp.some || xp.wins.some(([a, b]) => (a < b ? a < h * 60 + 60 && b > h * 60 : a < h * 60 + 60 || b > h * 60));
+  }
+  // The app has no browser downloads: it saves through the phone's own file picker.
+  function xpAppSave() {
+    const cap = window.Capacitor;
+    if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return null;
+    const p = cap.Plugins && cap.Plugins.NativeHrSession;
+    return p && typeof p.exportCsv === 'function' ? (filename, csv) => p.exportCsv({ filename, csv }) : () => Promise.reject(new Error('unsupported'));
+  }
+
+  function xpPaint() {
+    for (const b of xpAll('.xp-day[data-d]')) { const on = xp.sel.has(b.dataset.d); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    for (const b of xpAll('.xp-pick')) {
+      const a = xpMonth(b.dataset.k), n = a.filter((d) => xp.sel.has(d)).length;
+      b.setAttribute('aria-pressed', n === 0 ? 'false' : n === a.length ? 'true' : 'mixed');
+      b.querySelector('.n').textContent = !a.length ? 'nothing recorded' : (n ? n + ' of ' : '') + xpPlural(a.length, 'day');
+    }
+    xpQ('[data-q="clear"]').hidden = !xp.sel.size;
+    const n = xp.sel.size;
+    const title = n ? xpPlural(n, 'day') + ', ' + (xp.some ? xp.wins.map(([a, b]) => xpClock(a) + (a % 60 && b % 60 ? ' ' : '\u00a0') + 'to\u00a0' + xpClock(b)).join(', ') : 'all\u00a0day') : 'Pick some days';
+    xpQ('#xp-title').textContent = title;
+    xpQ('#xp-sum span').textContent = title;
+    const runs = xpRuns();
+    xp.runs = xp.allPicks ? runs : runs.slice(0, 6);
+    xpQ('#xp-picks').innerHTML = xp.runs.map((r, i) => '<span class="chip-removable">' + r.t + '<button type="button" data-i="' + i + '" aria-label="Take out ' + r.t + '">' + XP_X + '</button></span>').join('')
+      + (runs.length > 6 ? '<button class="xp-more" type="button" data-more>' + (xp.allPicks ? 'Show fewer' : 'Show ' + (runs.length - 6) + ' more') + '</button>' : '');
+    xpQ('#xp-hours').hidden = !xp.some;
+    for (const b of xpAll('[data-h]')) b.setAttribute('aria-pressed', (b.dataset.h === 'some') === xp.some);
+    for (const b of xpAll('[data-r]')) b.setAttribute('aria-pressed', b.dataset.r === xp.row);
+    const by = new Array(24).fill(0);
+    for (const d of xp.sel) xp.cov.get(d).h.forEach((v, h) => { by[h] += v; });
+    xpQ('#xp-strip').innerHTML = by.map((v, h) => '<div class="' + (xpHourOn(h) ? 'on' : '') + '"><i style="height:' + (n ? Math.max(4, v / (n * 60) * 100) : 4) + '%"></i></div>').join('');
+    const { min, sec } = xpCount(), rows = xp.row === 's' ? sec : min, bytes = rows * XP_BYTES[xp.row], big = rows > XP_EXCEL_ROWS;
+    const note = xpQ('#xp-rownote');
+    note.classList.toggle('warn', big);
+    note.textContent = big ? 'Too long for Excel, which stops at about 1 million rows.' + (xp.row === 's' && min <= XP_EXCEL_ROWS ? ' One row a minute fits, at about ' + xpInt(min) + ' rows.' : '')
+      : xp.row === 's' ? 'Heart rate, HRV, beat gaps, marks and posture.' : 'Average, lowest and highest heart rate, HRV, marks and posture.';
+    // The estimate runs a little high or low, so near the limit the save itself decides.
+    const tooBig = !!xpAppSave() && bytes > XP_APP_CHARS * 1.1;
+    xpQ('#xp-applimit').hidden = !tooBig;
+    if (xp.job) return;
+    xpNums(xp.done || (rows ? ['About <b>' + xpInt(rows) + '</b> ' + (rows === 1 ? 'row' : 'rows'), xpSize(bytes)] : [!n ? 'No days picked yet' : [...xp.sel].some((d) => xp.cov.get(d).unknown) ? 'Still reading these days' : 'Nothing recorded in those hours']));
+    xpQ('#xp-save').disabled = !rows || tooBig;
+  }
+  function xpNums(parts) { xpQ('#xp-nums').innerHTML = parts.map((t) => '<span>' + t + '</span>').join(''); }
+  function xpPaintWins() {
+    xpQ('#xp-wins').innerHTML = xp.wins.map(([a, b], i) => '<div class="xp-win"><span class="field"><input type="time" value="' + xpTime(a) + '" data-w="' + i + '" data-e="0" aria-label="From"></span><span>to</span>'
+      + '<span class="field"><input type="time" value="' + xpTime(b) + '" data-w="' + i + '" data-e="1" aria-label="To"></span><button class="btn icon ghost" type="button" data-wx="' + i + '" aria-label="Take out these hours">' + XP_X + '</button>'
+      + '<span class="late"' + (b <= a ? '' : ' hidden') + '>Runs past midnight into the next day.</span></div>').join('');
+  }
+  function xpFold(btn, open) {
+    btn.setAttribute('aria-expanded', open);
+    btn.closest('.xp-year').querySelector('.xp-months').hidden = !open;
+  }
+  function xpToggle(days) {
+    const on = !days.every((d) => xp.sel.has(d));
+    days.forEach((d) => (on ? xp.sel.add(d) : xp.sel.delete(d)));
+    xpChanged();
+  }
+  function xpChanged() { xp.done = null; xpPaint(); }
+
+  function xpBind(root) {
+    const on = (sel, ev, fn) => root.querySelector(sel).addEventListener(ev, fn);
+    const stretch = (a, b) => { if (a > b) [a, b] = [b, a]; return xp.days.filter((d) => d >= a && d <= b); };
+    const dragTo = (to) => {
+      xp.drag.to = to;
+      xp.sel = new Set(xp.drag.base);
+      stretch(xp.drag.from, to).forEach((d) => (xp.drag.on ? xp.sel.add(d) : xp.sel.delete(d)));
+      xpChanged();
+    };
+    on('#xp-years', 'pointerdown', (e) => {
+      const b = e.target.closest('.xp-day[data-d]');
+      if (!b || e.pointerType !== 'mouse' || e.button) return;
+      e.preventDefault();
+      b.focus({ preventScroll: true });
+      xp.drag = { from: b.dataset.d, on: !xp.sel.has(b.dataset.d), base: new Set(xp.sel) };
+      dragTo(b.dataset.d);
+    });
+    const hourAt = (e) => { const r = xpQ('#xp-strip').getBoundingClientRect(); return Math.max(0, Math.min(23, Math.floor((e.clientX - r.left) / r.width * 24))); };
+    let strip = null;
+    const stripTo = (e) => {
+      const b = hourAt(e), lo = Math.min(strip.from, b), hi = Math.max(strip.from, b) + 1;
+      xp.wins = [[lo * 60, hi * 60 % 1440]];
+      xpPaintWins();
+      xpChanged();
+    };
+    on('#xp-strip', 'pointerdown', (e) => { e.preventDefault(); strip = { from: hourAt(e) }; stripTo(e); });
+    window.addEventListener('pointermove', (e) => {
+      if (xp.drag) {
+        const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest('.xp-day[data-d]');
+        if (c && c.dataset.d !== xp.drag.to) dragTo(c.dataset.d);
+      }
+      if (strip) stripTo(e);
+    });
+    const drop = () => {
+      strip = null;
+      if (!xp.drag) return;
+      xp.drag = null;
+      // The click after a drag is not a second pick.
+      xp.skip = true;
+      setTimeout(() => { xp.skip = false; }, 0);
+    };
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', drop);
+    on('#xp-years', 'click', (e) => {
+      const d = e.target.closest('.xp-day[data-d]'), p = e.target.closest('.xp-pick'), f = e.target.closest('.xp-fold');
+      if (d) { if (!xp.skip) xpToggle([d.dataset.d]); }
+      else if (p) xpToggle(xpMonth(p.dataset.k));
+      else if (f) xpFold(f, f.getAttribute('aria-expanded') !== 'true');
+    });
+    on('#xp-quick', 'click', (e) => {
+      const b = e.target.closest('[data-q]');
+      if (!b) return;
+      const q = b.dataset.q;
+      if (q === 'range') { const r = xpQ('#xp-range'); r.hidden = !r.hidden; b.setAttribute('aria-expanded', !r.hidden); return; }
+      const from = q === 'all' ? '' : q === 'clear' ? '9999' : isoAddDays(localDateKeyToday(), 1 - q);
+      xp.sel = new Set(xp.days.filter((d) => d >= from));
+      xpChanged();
+      if (q === 'clear') xpQ('[data-q="all"]').focus({ preventScroll: true });
+    });
+    on('#xp-addrange', 'click', () => {
+      const a = xpQ('#xp-d1').value, b = xpQ('#xp-d2').value;
+      if (a && b) { stretch(a, b).forEach((d) => xp.sel.add(d)); xpChanged(); }
+    });
+    on('#xp-picks', 'click', (e) => {
+      const b = e.target.closest('[data-i]');
+      if (b) { xp.runs[+b.dataset.i].d.forEach((d) => xp.sel.delete(d)); xpChanged(); }
+      else if (e.target.closest('[data-more]')) { xp.allPicks = !xp.allPicks; xpPaint(); }
+      else return;
+      const next = xpQ('#xp-picks button');
+      if (next) next.focus({ preventScroll: true });
+    });
+    for (const b of xpAll('[data-h]')) b.addEventListener('click', () => { xp.some = b.dataset.h === 'some'; xpChanged(); });
+    for (const b of xpAll('[data-r]')) b.addEventListener('click', () => { xp.row = b.dataset.r; xpChanged(); });
+    on('#xp-wins', 'change', (e) => {
+      const t = e.target;
+      if (!t.value) return;
+      const [h, m] = t.value.split(':').map(Number), w = xp.wins[+t.dataset.w];
+      w[+t.dataset.e] = h * 60 + m;
+      t.closest('.xp-win').querySelector('.late').hidden = w[1] > w[0];
+      xpChanged();
+    });
+    on('#xp-wins', 'click', (e) => {
+      const b = e.target.closest('[data-wx]');
+      if (!b) return;
+      xp.wins.splice(+b.dataset.wx, 1);
+      if (!xp.wins.length) { xp.some = false; xp.wins = [[20 * 60, 21 * 60]]; }
+      xpPaintWins();
+      xpChanged();
+      xpQ(xp.some ? '#xp-addwin' : '[data-h="all"]').focus({ preventScroll: true });
+    });
+    on('#xp-addwin', 'click', () => { xp.wins.push([8 * 60, 9 * 60]); xpPaintWins(); xpChanged(); });
+    on('#xp-sum', 'click', () => { const o = xpQ('#xp-rail').classList.toggle('open'); xpQ('#xp-sum').setAttribute('aria-expanded', o); });
+    on('#xp-save', 'click', () => { if (xp.job) xpCancel(); else xpSave(); });
+  }
+
+  // ---------- Saving ----------
+  const XP_STOP = new Error('export cancelled');
+  function xpCancel() {
+    const job = xp.job;
+    if (!job) return;
+    job.cancelled = true;
+    job.stop();
+    xpEnd(job);
+    UI.toast('Stopped. No file was saved.');
+  }
+  function xpEnd(job) {
+    if (xp.job !== job) return;
+    xp.job = null;
+    xpQ('#xp-prog').hidden = true;
+    const btn = xpQ('#xp-save');
+    btn.textContent = 'Save CSV';
+    btn.classList.add('primary');
+    xpPaint();
+  }
+  function xpStep(job, text, n, total) {
+    if (job.cancelled) throw XP_STOP;
+    xpNums([text, total ? xpInt(n) + ' of ' + xpInt(total) : '']);
+    xpQ('#xp-prog i').style.transform = 'scaleX(' + (total ? Math.min(1, n / total) : 0) + ')';
+  }
+  // Lets taps and paints through; a timer would crawl in a background tab.
+  const xpBreathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+
+  async function xpSave() {
+    const job = xp.job = { cancelled: false, stop: null, minute: xp.row === 'm', segs: new Map(), files: new Map(), short: new Set() };
+    job.aborted = new Promise((r) => { job.stop = r; });
+    const days = [...xp.sel].sort(), appSave = xpAppSave();
+    const windows = exportWindows(days, xp.some ? xp.wins.map((w) => w.slice()) : null);
+    const btn = xpQ('#xp-save');
+    xp.done = null;
+    xpQ('#xp-prog').hidden = false;
+    btn.textContent = 'Cancel';
+    btn.classList.remove('primary');
+    try {
+      const unchecked = await xpFetch(job, windows);
+      const out = await xpRead(job, windows, appSave ? XP_APP_CHARS : Infinity);
+      if (job.cancelled) throw XP_STOP;
+      const names = xpStretches(job.short).map((r) => r.t).join(', ');
+      const lost = names ? ' Some recordings did not load. Days with missing readings: ' + names + '.' : unchecked ? ' Drive did not answer, so days kept only there are missing.' : '';
+      if (out.tooBig) { xpEnd(job); UI.notice({ kind: 'warning', text: 'Too big for the phone app, so no file was saved. Pick fewer hours, use one row a minute, or save it on a computer.' }); return; }
+      if (!out.readings) { xpEnd(job); UI.notice({ kind: lost ? 'warning' : 'info', text: 'No heart rate in those days and hours, so no file was saved.' + lost, timeout: lost ? 0 : undefined }); return; }
+      const name = 'aorti-' + days[0] + (days.length > 1 ? '-to-' + days[days.length - 1] : '') + '.csv';
+      if (appSave) await appSave(name, await out.blob.text());
+      else xpDownload(name, out.blob);
+      if (job.cancelled) return;
+      xp.done = ['Saved <b>' + xpInt(out.rows) + '</b> ' + (out.rows === 1 ? 'row' : 'rows'), xpSize(out.blob.size)];
+      xpEnd(job);
+      if (lost) UI.notice({ kind: 'warning', text: 'The file was saved, but it is not complete.' + lost, timeout: 0 });
+    } catch (e) {
+      if (e === XP_STOP || job.cancelled) return;
+      xpEnd(job);
+      if (/user_cancelled/.test(String(e && e.message))) return;
+      console.warn('[export] save failed', e);
+      UI.notice({ kind: 'error', text: 'Could not save the file. Try again.' });
+    }
+  }
+  function xpDownload(name, blob) {
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  // Brings every picked recording still on Drive into the browser. True when Drive could not be asked.
+  async function xpFetch(job, windows) {
+    const nap = () => Promise.race([new Promise((r) => setTimeout(r, 200)), job.aborted]);
+    const touches = (x) => windows.some(([a, b]) => x.from < b && x.latest > a);
+    const need = () => xpMissing().filter(touches);
+    while (driveAccessToken && !driveListed && (_ensureRunning || driveSyncInFlight)) { xpStep(job, 'Checking Drive', 0, 0); await nap(); }
+    if (job.cancelled) throw XP_STOP;
+    let todo = need();
+    const total = todo.length;
+    if (total) {
+      const label = (x) => 'Getting ' + XP_MONTHS[new Date(x.from).getMonth()] + ' ' + new Date(x.from).getDate() + ' from Drive';
+      // Days the running first sync still holds move to its front; asking twice would download them twice.
+      const days = [...new Set(todo.flatMap((x) => dayKeysSpanned(x.from, x.latest)))];
+      backfillPromote(days);
+      while (driveBackfill.active && days.some(dayPending)) {
+        const held = new Set(days.flatMap((d) => [...(driveBackfill.run.dayFiles.get(d) || [])]));
+        const left = todo.filter((x) => held.has(x.name));
+        if (!left.length) break;
+        xpStep(job, label(left[0]), total - left.length, total);
+        await nap();
+      }
+      if (job.cancelled) throw XP_STOP;
+      const stored = new Set(await idbKeys(IDB_DRIVE_STORE));
+      const fresh = (x) => { const c = driveMetaCache[x.name]; return stored.has(x.name) && c && c.id === x.meta.id && c.modifiedTime === x.meta.modifiedTime && String(c.size) === String(x.meta.size); };
+      const pull = todo.filter((x) => !fresh(x));
+      let done = total - pull.length;
+      if (pull.length) {
+        const pool = drivePullPool({
+          front: pull, back: [], max: DRIVE_POOL, isAborted: () => job.cancelled, abortWait: job.aborted, onAuth: () => {},
+          pull: async (x) => {
+            if (!job.cancelled) xpStep(job, label(x), done, total);
+            const text = await driveDownloadSession(x.meta.id);
+            await idbSet(x.name, text, IDB_DRIVE_STORE);
+            driveMetaCache[x.name] = { id: x.meta.id, modifiedTime: x.meta.modifiedTime, size: x.meta.size };
+            delete sessionsIndex[x.name];
+            delete legacyShadow[x.name];
+          },
+          settle: () => { done++; },
+        });
+        await Promise.race([pool.done, job.aborted]);
+        drivePersistMeta();
+        persistIndex();
+      }
+      xpStep(job, 'Reading the new recordings', 0, 0);
+      await Promise.race([loadSessions({ reusePhone: true, onProgress: (n, of) => { if (!job.cancelled && xp.job === job) xpStep(job, 'Reading the new recordings', n, of); } }), job.aborted]);
+      if (job.cancelled) throw XP_STOP;
+      if (parseHash().view === 'export') renderExport();
+      todo = need();
+      for (const x of todo) xpMarkShort(job, windows, x.from, Math.max(x.to, x.from + 1));
+    }
+    while (loadInFlight) await Promise.allSettled([loadInFlight]);
+    return !!driveAccessToken && !driveListed;
+  }
+  // Names the days inside the pick that a lost recording covers.
+  function xpMarkShort(job, windows, from, to) {
+    for (const [a, b] of windows) if (a < to && b > from) for (const d of dayKeysSpanned(Math.max(a, from), Math.min(b, to))) job.short.add(d);
+  }
+
+  async function fileReadingsAsync(filename, text) {
+    const w = window.__hrmNoParseWorker ? false : parseWorker();
+    if (w) {
+      try {
+        return await new Promise((resolve, reject) => {
+          const id = ++_parseSeq;
+          w.postMessage({ id, readings: true, fn: filename, text, zoneTable: window.__aortiZoneTable || null });
+          _parsePending.set(id, { resolve: (r) => (r && r.__readings ? resolve(r.data) : reject(new Error('not a readings reply'))), reject, size: text.length });
+          if (_parsePending.size === 1) armParseWatchdog(w);
+        });
+      } catch (e) {
+        console.warn('[parseWorker] readings retrying on the main thread', filename, e && e.message);
+      }
+    }
+    return AortiViewerParse.fileReadings(filename, text);
+  }
+
+  // Reads the windows an hour at a time into text parts; each hour is dropped once written.
+  // The index is copied first: a background reload rebuilds it in steps.
+  async function xpRead(job, windows, maxChars) {
+    const snap = { index: Object.assign({}, sessionsIndex), byDate: sessionsByDate, model: v2Model, trim: precedenceTrim };
+    const pieces = exportPieces(windows).filter(([a]) => (snap.byDate[dayKeyOf(a)] || []).length);
+    const dayList = [...new Set(pieces.map(([a]) => dayKeyOf(a)))];
+    const info = new Map(), events = [], posture = [];
+    for (const fn of new Set(dayList.flatMap((d) => snap.byDate[d]))) {
+      const s = snap.index[fn];
+      if (!s) continue;
+      const a = sessionStartEpoch(s, parseSessionFilename(fn));
+      info.set(fn, { from: a - 60000, to: a + (s.duration || 0) * 60000 + 60000 });
+      for (const e of s.events || []) { const ep = e.ep != null ? e.ep : a + e.t * 60000; events.push(Object.assign({}, e, { ep, t: ep / 60000 })); }
+      // A recording opens with an assumed posture; only one somebody pressed goes in the file.
+      for (const p of s.postureSpans || []) if (p.stamp !== true) posture.push({ from: a + p.start * 60000, to: a + p.end * 60000, posture: p.posture });
+    }
+    xpUnread(job, windows, snap);
+    const span = windows.length ? { originEp: 0, fromEp: windows[0][0], toEp: windows[windows.length - 1][1] } : {};
+    const seen = new Set(), marks = [];
+    for (const e of marksPage ? AortiMarks.applyMarks(events, marksPage.drive.records(), span).events : events) {
+      const label = parseMark(e.label).label, k = e.ep + '|' + label;
+      if (!seen.has(k)) { seen.add(k); marks.push({ ep: e.ep, label }); }
+    }
+    const blobs = [];
+    let parts = [], chars = 0, rows = 0, readings = 0, bom = false, shown = '';
+    for (const [from, to] of pieces) {
+      const day = dayKeyOf(from);
+      if (day !== shown) {
+        // A day's text leaves the page's memory once the next day starts.
+        if (parts.length) { blobs.push(new Blob(parts)); parts = []; }
+        shown = day;
+        xpStep(job, 'Reading ' + XP_MONTHS[+day.slice(5, 7) - 1] + ' ' + +day.slice(8), dayList.indexOf(day) + 1, dayList.length);
+      }
+      const got = { hr: [], rmssd: [], beats: new Map() };
+      for (const fn of snap.byDate[day]) {
+        const i = info.get(fn);
+        if (!i || i.from >= to || i.to <= from) continue;
+        try {
+          if (isV2SessionKey(fn)) await xpReadSession(job, snap.model.byKey.get(fn), from, to, got);
+          else await xpReadFile(job, fn, snap, from, to, got);
+        } catch (e) {
+          console.warn('[export] could not read', fn, e);
+          job.short.add(day);
+        }
+        if (job.cancelled) throw XP_STOP;
+      }
+      const at = (ep) => (ep - from) / 60000;
+      const out = readingsCsv({
+        part: true, minute: job.minute, originEp: from, lo: 0, hi: at(to), openEnd: true, hr: got.hr, rmssd: got.rmssd, beats: got.beats,
+        marks: marks.filter((m) => m.ep >= from && m.ep < to),
+        posture: posture.filter((p) => p.from < to && p.to > from).map((p) => ({ start: at(p.from), end: at(p.to), posture: p.posture })),
+      });
+      if (out.csv) {
+        parts.push(out.csv);
+        chars += out.csv.length;
+        rows += out.rows;
+        readings += out.readings;
+        bom = bom || AortiViewerParse.csvNeedsBom(out.csv);
+        if (chars > maxChars) return { tooBig: true };
+      }
+      await xpBreathe();
+      if (job.cancelled) throw XP_STOP;
+    }
+    const head = AortiViewerParse.CSV_HEAD[job.minute ? 'minute' : 'second'];
+    return { rows, readings, blob: new Blob([(bom ? '\ufeff' : '') + head, ...blobs, ...parts], { type: 'text/csv;charset=utf-8' }) };
+  }
+  // Recordings held here that never made it into the index: a read that failed, not a file with no heart rate.
+  function xpUnread(job, windows, snap) {
+    if (!v2Store) return;
+    for (const name of recordingNames) {
+      if (!isSegmentName(name) || v2Store.has('seg:' + name)) continue;
+      const a = drivePullKey(name, null).key;
+      xpMarkShort(job, windows, a, a + 3600000);
+    }
+    for (const S of snap.model.sessions) if (S.rows > 60 && !snap.index[S.key]) for (const [a, b] of S.spans) xpMarkShort(job, windows, a, b);
+  }
+  // One v2 session's readings in [from, to): only the hourly files around it are read.
+  async function xpReadSession(job, S, from, to, got) {
+    for (const p of S.parts) {
+      if (!p.seg) continue;
+      const hour = drivePullKey(p.seg, null).key;
+      if (hour >= to + 3600000 || hour + 7200000 <= from) continue;
+      let seg = job.segs.get(p.seg);
+      if (!seg) {
+        seg = parseSegmentV2(await readRecordingText(p.seg), p.seg);
+        if (!seg) throw new Error('unreadable segment ' + p.seg);
+        job.segs.set(p.seg, seg);
+        while (job.segs.size > 8) job.segs.delete(job.segs.keys().next().value);
+      }
+      for (let i = p.i0; i <= p.i1 && i < seg.rows.length; i++) {
+        const r = seg.rows[i];
+        if (r.k !== 'h' || r.ep < from || r.ep >= to) continue;
+        const x = (r.ep - from) / 60000, hr = parseFloat(r.f[0]), rm = parseFloat(r.f[1]);
+        if (!isNaN(hr)) got.hr.push({ x, y: hr, ep: r.ep });
+        if (rm > 0) got.rmssd.push({ x, y: rm, ep: r.ep });
+        if (r.f[2] && !got.beats.has(r.ep)) got.beats.set(r.ep, r.f[2]);
+      }
+    }
+  }
+  // One legacy recording's readings in [from, to), without the rows a v2 session already covers.
+  async function xpReadFile(job, fn, snap, from, to, got) {
+    let d = job.files.get(fn);
+    if (!d) {
+      d = await fileReadingsAsync(fn, await readRecordingText(fn));
+      job.files.set(fn, d);
+      let held = 0;
+      for (const v of job.files.values()) held += v.ep.length;
+      for (const k of [...job.files.keys()]) { if (held < 1500000 || k === fn) break; held -= job.files.get(k).ep.length; job.files.delete(k); }
+    }
+    let lo = 0, hi = d.ep.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (d.ep[m] < from) lo = m + 1; else hi = m; }
+    for (let i = lo; i < d.ep.length && d.ep[i] < to; i++) {
+      const ep = d.ep[i], x = (ep - from) / 60000;
+      if (snap.trim.has(fn) && inSpans(snap.model.spans, ep)) continue;
+      if (!isNaN(d.hr[i])) got.hr.push({ x, y: d.hr[i], ep });
+      if (!isNaN(d.rmssd[i])) got.rmssd.push({ x, y: d.rmssd[i], ep });
+    }
+  }
 
   // ===== Keyboard nav: ← / → move between adjacent sessions or days =====
   function setupKeyboardNav() {
@@ -12126,6 +12889,7 @@ END SECTION MAP -->
         openViewerSettings(e.currentTarget);
       }
     });
+    document.getElementById('export-back').addEventListener('click', closeExport);
     document.getElementById('export-report').addEventListener('click', () => { rptOpenMenu().catch(e => console.warn('[report] menu failed', e)); });
     // Summary-bar collapse toggle (mobile only). Same pattern as the
     // section/insight carets in this file: tap anywhere on the bar to

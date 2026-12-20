@@ -159,7 +159,7 @@ async function webDay(base, label, iso, o = {}) {
   const tag = `${label} ${iso}`;
   // Menu by click.
   const m = await openMenuByClick(page);
-  check(`${tag} menu opens by click`, m.expanded === 'true' && m.focus === 'menuitem' && m.items.length === 1 && /Download report \(PDF\)/.test(m.items[0]), JSON.stringify(m.items));
+  check(`${tag} menu opens by click`, m.expanded === 'true' && m.focus === 'menuitem' && m.items.length === 2 && /Download report \(PDF\)/.test(m.items[0]) && m.items[1] === 'Custom CSV export', JSON.stringify(m.items));
   check(`${tag} menu shows the page count`, m.count > 0 && m.text === `${m.count} page${m.count === 1 ? '' : 's'}`, m.text);
   // Item contrast plain, hovered, focused.
   const contrast = [];
@@ -359,7 +359,7 @@ async function appPath(base, iso, expect) {
     const { ctx, page } = await openDay(base, iso, { app: true, reject });
     const vis = await page.evaluate(() => !document.getElementById('export-report').hidden);
     const m = vis ? await openMenuByClick(page) : { items: [] };
-    if (!reject) check(`app ${iso} Share shows Save to phone then Share report with the page count`, vis && m.items.length === 2 && /^Save to phone$/.test(m.items[0].trim()) && /Share report/.test(m.items[1]) && m.count === expect, JSON.stringify(m));
+    if (!reject) check(`app ${iso} Share shows Save to phone then Share report with the page count`, vis && m.items.length === 3 && /^Save to phone$/.test(m.items[0].trim()) && /Share report/.test(m.items[1]) && m.count === expect, JSON.stringify(m));
     if (!vis) { await ctx.close(); continue; }
     await page.click('#share-menu [data-act="share"]');
     await page.waitForFunction(() => window.__pdfCalls.length && window.__pdfCalls[0].settled, null, { timeout: 60000 }).catch(() => {});
@@ -421,7 +421,7 @@ async function savePath(base, iso, expect) {
     }
     // The menu opens again afterwards, so a settled save never leaves the report busy.
     const again = await openMenuByClick(page).catch(() => ({ items: [] }));
-    check(`app ${iso} Save ${mode}: menu opens again, no page errors`, again.items.length === 2 && page.errors.length === 0, page.errors.slice(0, 2).join('; ') || JSON.stringify(again.items));
+    check(`app ${iso} Save ${mode}: menu opens again, no page errors`, again.items.length === 3 && page.errors.length === 0, page.errors.slice(0, 2).join('; ') || JSON.stringify(again.items));
     await ctx.close();
   }
 }

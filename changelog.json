@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-20",
+      "area": "Viewer",
+      "title": "Custom CSV export",
+      "body": "Under Share with my doctor, pick any days, months or years, and only the hours you want. It saves one CSV with a row for every second or every minute."
+    },
+    {
       "date": "2026-11-25",
       "area": "Android app",
       "title": "Bluetooth on in one tap",
