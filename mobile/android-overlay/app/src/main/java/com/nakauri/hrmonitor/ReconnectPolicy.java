@@ -10,6 +10,13 @@ final class ReconnectPolicy {
     static final long GATT_MAX_MS = 30_000L;
     static final int GATT_FULL_AFTER = 5;
 
+    // A link whose readings are not on this long after connecting never will be: the phone lost it. 140 of 142
+    // logged connects were on within 5.3 s, the other two never. Past the cap the heartbeat or the next wake takes over.
+    static final long STREAMS_LIVE_MS = 8_000L;
+    static final int SILENT_REBUILD_MAX = 3;
+    // The phone drops the old link 1.1 s after it closes and takes a new one opened sooner down with it.
+    static final long REBUILD_PAUSE_MS = 1_500L;
+
     // Relay: 4, 8, 16, 32, 60 s, plus or minus 25%; the UI hears about it at exactly this attempt.
     static final long RELAY_BASE_MS = 2_000L;
     static final long RELAY_MAX_MS = 60_000L;
@@ -20,6 +27,7 @@ final class ReconnectPolicy {
     private final Jitter jitter;
     private int gattAttempts = 0;
     private int relayAttempts = 0;
+    private int silentRebuilds = 0;
 
     ReconnectPolicy(Jitter jitter) { this.jitter = jitter; }
 
@@ -32,6 +40,14 @@ final class ReconnectPolicy {
     int gattAttempts() { return gattAttempts; }
     boolean gattFullReconnect(boolean hasHandle) { return gattAttempts > GATT_FULL_AFTER || !hasHandle; }
     void gattReset() { gattAttempts = 0; }
+
+    // True when a connected link with no readings should be rebuilt now; counts the rebuild.
+    synchronized boolean rebuildSilentLink(boolean linkUp, boolean streamsLive) {
+        if (!linkUp || streamsLive || silentRebuilds >= SILENT_REBUILD_MAX) return false;
+        silentRebuilds++;
+        return true;
+    }
+    synchronized void silentReset() { silentRebuilds = 0; }
 
     // Counts the attempt, then returns its delay.
     long nextRelayDelayMs() {

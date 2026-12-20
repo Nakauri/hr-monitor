@@ -31,6 +31,12 @@ public interface HrDevice {
     boolean hasHandle();
     // GATT link connected (a handle can exist while still connecting or pending).
     boolean isLinkUp();
+    // True while the phone's pairing prompt is open.
+    boolean isPairing();
+    // Closes the link and remembers the strap; finishRebuild opens it again unless anything else connected or stopped.
+    boolean beginRebuild();
+    // False when the reopen itself failed, so no callback will follow.
+    boolean finishRebuild();
     // Closes any handle, then leaves a background autoConnect handle on the bonded device; false when not bonded.
     boolean pendingConnect(String mac) throws Exception;
     String address();

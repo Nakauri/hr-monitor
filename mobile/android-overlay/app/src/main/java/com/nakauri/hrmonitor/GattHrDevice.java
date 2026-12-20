@@ -32,6 +32,8 @@ public class GattHrDevice implements HrDevice {
     // volatile: ioExecutor (connect), main (reconnect) and binder threads read it.
     private volatile BluetoothGatt currentGatt;
     private volatile boolean linkUp = false;
+    // Set only between beginRebuild and finishRebuild; every other close clears it. Guarded by gattLock.
+    private BluetoothDevice rebuildDevice = null;
     // 2 consecutive CCCD failures on a bonded handle = stale bond; trigger removeBond.
     private volatile int cccdAttempts = 0;
     private volatile boolean usingBondedHandle = false;
@@ -156,6 +158,33 @@ public class GattHrDevice implements HrDevice {
     }
 
     @Override
+    public boolean beginRebuild() {
+        synchronized (gattLock) {
+            BluetoothDevice d = currentGatt != null ? currentGatt.getDevice() : null;
+            if (d == null) return false;
+            closeGattQuietly();
+            rebuildDevice = d;
+            return true;
+        }
+    }
+
+    @Override
+    @SuppressLint("MissingPermission")
+    public boolean finishRebuild() {
+        synchronized (gattLock) {
+            BluetoothDevice d = rebuildDevice;
+            rebuildDevice = null;
+            if (d == null || currentGatt != null) return true;
+            try {
+                currentGatt = d.connectGatt(appCtx, false, gattCallback);
+            } catch (Throwable t) {
+                Log.w(TAG, "finishRebuild connectGatt failed: " + t.getMessage());
+            }
+            return currentGatt != null;
+        }
+    }
+
+    @Override
     public void disconnect() { closeGattQuietly(); }
 
     @Override
@@ -166,6 +195,14 @@ public class GattHrDevice implements HrDevice {
 
     @Override
     public boolean isLinkUp() { return linkUp && currentGatt != null; }
+
+    @Override
+    @SuppressLint("MissingPermission")
+    public boolean isPairing() {
+        BluetoothGatt g = currentGatt;
+        BluetoothDevice d = g != null ? g.getDevice() : null;
+        return d != null && d.getBondState() == BluetoothDevice.BOND_BONDING;
+    }
 
     @Override
     public String address() {
@@ -188,6 +225,7 @@ public class GattHrDevice implements HrDevice {
                 currentGatt = null;
             }
             linkUp = false;
+            rebuildDevice = null;
         }
     }
 

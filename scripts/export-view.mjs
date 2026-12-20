@@ -31,7 +31,7 @@ const SHOTS = argVal('--shots');
 const MUTANTS = {
   'hours stop at midnight': ['pc', 'viewer-parse.js', 'at(isoAddDays(iso, 1), b)', 'at(isoAddDays(iso, 1), 0)'],
   'cancel is ignored': ['pc', 'hrv_viewer.html', '    job.cancelled = true;\n', ''],
-  'lost days are not named': ['drive', 'hrv_viewer.html', 'for (const x of todo) xpMarkShort(', 'for (const x of []) xpMarkShort('],
+  'lost days are not named': ['drive', 'hrv_viewer.html', 'for (const x of open()) if (!got.has(x.name)) xpMarkShort(', 'for (const x of []) if (!got.has(x.name)) xpMarkShort('],
   'Drive days are not fetched': ['drive', 'hrv_viewer.html', 'const unchecked = await xpFetch(job, windows);', 'const unchecked = false;'],
   'a lost sign-in is quiet': ['fault', 'hrv_viewer.html', '!(driveListed && !driveFilesByName.has(x.name))', 'driveFilesByName.has(x.name)'],
   'a sync in progress is ignored': ['fault', 'hrv_viewer.html', 'if (!loaded || hollow.size) {', 'if (!loaded) {'],

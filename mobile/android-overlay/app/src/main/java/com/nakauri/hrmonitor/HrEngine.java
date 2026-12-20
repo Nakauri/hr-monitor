@@ -906,7 +906,7 @@ public final class HrEngine implements HrDevice.Callback {
             long now = System.currentTimeMillis();
             applyLink(link.onTick(now));
             if (LinkStatePolicy.heartbeatMayReconnect(link.state())
-                    && lastHrAtMs > 0 && now - lastHrAtMs > STALE_HR_THRESHOLD_MS && !reconnectPending) {
+                    && lastHrAtMs > 0 && now - lastHrAtMs > STALE_HR_THRESHOLD_MS && !reconnectPending && !rebuilding) {
                 if (!firstHrSeen) {
                     // Connected-but-silent since start: rebuild the link now, then wait another full window.
                     Log.w(TAG, "Heartbeat: no first HR after " + (now - lastHrAtMs) + "ms — full reconnect");
@@ -930,9 +930,44 @@ public final class HrEngine implements HrDevice.Callback {
         }
     };
 
+    // Connected, but the readings never switched on: the phone dropped the link from its own table.
+    private volatile boolean streamsLive = false;
+    // True in the pause between closing a silent link and reopening it; no other retry may open one then.
+    private volatile boolean rebuilding = false;
+    private final Runnable silentLinkRunnable = this::checkSilentLink;
+    private final Runnable silentReopenRunnable = this::reopenSilentLink;
+    private void checkSilentLink() {
+        if (device.isPairing()) {
+            mainHandler.postDelayed(silentLinkRunnable, ReconnectPolicy.STREAMS_LIVE_MS);
+            return;
+        }
+        if (!reconnect.rebuildSilentLink(device.isLinkUp(), streamsLive)) return;
+        NativeHrService.logLifecycle(appCtx, "silent_link_rebuild");
+        // Also before Start, so the live preview recovers too.
+        cancelQueuedReconnect();
+        if (!device.beginRebuild()) return;
+        rebuilding = true;
+        mainHandler.postDelayed(silentReopenRunnable, ReconnectPolicy.REBUILD_PAUSE_MS);
+    }
+    private void reopenSilentLink() {
+        rebuilding = false;
+        if (device.finishRebuild()) return;
+        NativeHrService.logLifecycle(appCtx, "silent_link_reopen_failed");
+        if (link.state() == LinkStatePolicy.State.NOT_FOUND) onPendingFailed(-1);
+        else scheduleGattReconnect();
+    }
+    // A retry queued while the strap was away must not land on a link that is up or being rebuilt.
+    private void cancelQueuedReconnect() {
+        mainHandler.removeCallbacks(gattReconnectRunnable);
+        reconnectPending = false;
+    }
+
     // stopStreams precedes disconnect on every path.
     private void disconnectDevice() {
         cancelPending("stop");
+        mainHandler.removeCallbacks(silentLinkRunnable);
+        mainHandler.removeCallbacks(silentReopenRunnable);
+        rebuilding = false;
         device.stopStreams();
         device.disconnect();
     }
@@ -1135,6 +1170,14 @@ public final class HrEngine implements HrDevice.Callback {
             // A link already up (a pending handle mid-discovery) is never torn down by a direct attempt.
             if (device.isLinkUp()) {
                 NativeHrService.logLifecycle(appCtx, "wake_skip link_up origin=" + origin);
+                // Up but silent: the heartbeat does not run in NOT_FOUND, so each wake grants fresh rebuilds.
+                if (!streamsLive) {
+                    reconnect.silentReset();
+                    ServiceHooks up = serviceHooks.get();
+                    if (up != null && link.state() == LinkStatePolicy.State.NOT_FOUND) up.pulse(WAKE_PULSE_MS);
+                    mainHandler.removeCallbacks(silentLinkRunnable);
+                    mainHandler.postDelayed(silentLinkRunnable, ReconnectPolicy.STREAMS_LIVE_MS);
+                }
                 return;
             }
             long bound = ServiceStartPolicy.autoEndBoundFor(origin, autoEndMs());
@@ -1975,6 +2018,8 @@ public final class HrEngine implements HrDevice.Callback {
             boolean bonded;
             try {
                 cancelPending("direct_js");
+                mainHandler.removeCallbacks(silentLinkRunnable);
+                reconnect.silentReset();
                 bonded = device.connect(mac, true);
             } catch (SecurityException e) {
                 settled = true;
@@ -2139,6 +2184,7 @@ public final class HrEngine implements HrDevice.Callback {
             lastHrAtMs = System.currentTimeMillis();
             firstHrSeen = false;
             reconnect.gattReset();
+            reconnect.silentReset();
             mainHandler.removeCallbacks(heartbeatRunnable);
             mainHandler.postDelayed(heartbeatRunnable, HEARTBEAT_INTERVAL_MS);
             startSegmentUploadTick();
@@ -2399,6 +2445,10 @@ public final class HrEngine implements HrDevice.Callback {
     @Override
     public void onLinkUp() {
         NativeHrService.logLifecycle(appCtx, "gatt_connected");
+        streamsLive = false;
+        cancelQueuedReconnect();
+        mainHandler.removeCallbacks(silentLinkRunnable);
+        mainHandler.postDelayed(silentLinkRunnable, ReconnectPolicy.STREAMS_LIVE_MS);
         pendingOnLinkUp();
         emitState();
     }
@@ -2406,6 +2456,8 @@ public final class HrEngine implements HrDevice.Callback {
     @Override
     public void onLinkDown(int status) {
         NativeHrService.logLifecycle(appCtx, "gatt_disconnected status=" + status + " sessionActive=" + sessionActive.get());
+        streamsLive = false;
+        mainHandler.removeCallbacks(silentLinkRunnable);
         HrSink w = sink;
         if (w != null) w.appendConnection("disconnected", System.currentTimeMillis());
         emitState();
@@ -2424,6 +2476,9 @@ public final class HrEngine implements HrDevice.Callback {
     @Override
     public void onStreamsLive() {
         NativeHrService.logLifecycle(appCtx, "notifications_live");
+        streamsLive = true;
+        mainHandler.removeCallbacks(silentLinkRunnable);
+        reconnect.silentReset();
         String addr = device.address();
         if (addr != null) targetMac = addr;
         applyLink(link.onHr(System.currentTimeMillis()));
@@ -2449,6 +2504,7 @@ public final class HrEngine implements HrDevice.Callback {
         lastHrValue = hr;
         applyLink(link.onHr(now));
         firstHrSeen = true;
+        streamsLive = true;
         reconnect.gattReset();
         if (now - lastAliveWriteMs >= ALIVE_WRITE_INTERVAL_MS) {
             lastAliveWriteMs = now;

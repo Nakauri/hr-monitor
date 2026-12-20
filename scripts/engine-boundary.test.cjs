@@ -620,8 +620,17 @@ function step2Checks() {
   if (GD) {
     const gc = codeView(GD);
     const sites = indexesOf(gc, 'currentGatt = ').filter((i) => /\.connectGatt\(/.test(gc.slice(i, i + 60)));
-    check('[5] every strap handle swap holds gattLock', sites.length === 3
+    check('[5] every strap handle swap holds gattLock', sites.length === 4
       && sites.every((i) => gc.lastIndexOf('synchronized (gattLock)', i) > gc.lastIndexOf('public ', i)), 'swaps: ' + sites.length);
+    // Guards: a Stop in the rebuild pause must forget the strap even with no handle open (review 2026-12-20).
+    const cl = methodSpans(gc, 'private\\s+void\\s+closeGattQuietly')[0];
+    check('[5] every close forgets a rebuild in progress', !!cl && /\}\s*linkUp = false;\s*rebuildDevice = null;/.test(gc.slice(cl[0], cl[1])));
+    const eng = codeView(src['HrEngine.java'] || '');
+    const span = (re) => { const m = methodSpans(eng, re)[0]; return m ? eng.slice(m[0], m[1]) : ''; };
+    check('[5] link up and a silent rebuild both cancel the queued reconnect',
+      /cancelQueuedReconnect\(\)/.test(span('public\\s+void\\s+onLinkUp')) && /cancelQueuedReconnect\(\)[\s\S]*beginRebuild/.test(span('private\\s+void\\s+checkSilentLink')));
+    check('[5] a new session, strap or wake gets fresh silent rebuilds', (eng.match(/reconnect\.silentReset\(\)/g) || []).length === 4
+      && /silentReset/.test(span('private\\s+void\\s+doConnect')) && /silentReset/.test(span('public\\s+void\\s+onWake')));
     const stale = ['onConnectionStateChange', 'onServicesDiscovered', 'onDescriptorWrite', 'onCharacteristicChanged']
       .filter((m) => { const i = gc.indexOf('public void ' + m); return i < 0 || !/stale|currentGatt/i.test(gc.slice(i, i + 320)); });
     check('[5] every strap callback ignores a stale handle', stale.length === 0, stale.join(', '));

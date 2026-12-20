@@ -2,6 +2,12 @@
   "items": [
     {
       "date": "2026-12-20",
+      "area": "Android app",
+      "title": "Readings start sooner",
+      "body": "Sometimes the strap connected but sent nothing for the first minute. The app now notices within seconds and reconnects on its own."
+    },
+    {
+      "date": "2026-12-20",
       "area": "Viewer",
       "title": "Custom CSV export",
       "body": "Under Share with my doctor, pick any days, months or years, and only the hours you want. It saves one CSV with a row for every second or every minute."

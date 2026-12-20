@@ -35,6 +35,20 @@ const MUTANTS = {
   'gatt-no-jitter': ['(jitter.next() * 0.4 - 0.2)', '(0.5 * 0.4 - 0.2)'],
   // HR arriving never clears the count, so the next drop goes straight to a full reconnect at 30 s.
   'gatt-reset-noop': ['void gattReset() { gattAttempts = 0; }', 'void gattReset() { }'],
+  // A strap that connects but sends nothing waits a full minute again (both starts on 2026-12-20).
+  'silent-never': ['if (!linkUp || streamsLive || silentRebuilds >= SILENT_REBUILD_MAX) return false;', 'if (silentRebuilds >= 0) return false;'],
+  // A healthy link is torn down 8 s after every connect.
+  'silent-ignores-live': ['if (!linkUp || streamsLive ||', 'if (!linkUp ||'],
+  // A dropped link is rebuilt on top of the retry already queued.
+  'silent-ignores-drop': ['if (!linkUp || streamsLive ||', 'if (streamsLive ||'],
+  // A strap that never answers is rebuilt every 8 s for good.
+  'silent-no-cap': ['        silentRebuilds++;\n', ''],
+  // Three slow starts in a day switch the guard off.
+  'silent-reset-noop': ['void silentReset() { silentRebuilds = 0; }', 'void silentReset() { }'],
+  // The rebuilt link drops a second later with code 22 (S8, 2026-12-20).
+  'rebuild-no-pause': ['static final long REBUILD_PAUSE_MS = 1_500L;', 'static final long REBUILD_PAUSE_MS = 0L;'],
+  // A slow but good connect is cut off.
+  'silent-4s': ['static final long STREAMS_LIVE_MS = 8_000L;', 'static final long STREAMS_LIVE_MS = 4_000L;'],
   // The relay's first retry drops from 4 s to 2 s.
   'relay-offset': ['(1L << Math.min(relayAttempts, 5))', '(1L << Math.min(relayAttempts - 1, 5))'],
   // The relay waits up to 2 min between tries.

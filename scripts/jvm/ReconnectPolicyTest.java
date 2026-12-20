@@ -43,6 +43,20 @@ public class ReconnectPolicyTest {
         return (long) (base * jitter);
     }
 
+    // 2026-12-20: both session starts sat connected with no readings for 60 s.
+    static void silentLinkCases() {
+        ReconnectPolicy p = fixed(0.5);
+        check("a silent link is rebuilt after 8 s, past the slowest good connect (5.3 s)", ReconnectPolicy.STREAMS_LIVE_MS == 8_000L);
+        check("the rebuild waits out the phone's 1.1 s hang-up", ReconnectPolicy.REBUILD_PAUSE_MS >= 1_500L);
+        check("a link with readings on is left alone", !p.rebuildSilentLink(true, true));
+        check("a link that already dropped is left to the normal retry", !p.rebuildSilentLink(false, false));
+        check("a silent link is rebuilt", p.rebuildSilentLink(true, false));
+        p.rebuildSilentLink(true, false); p.rebuildSilentLink(true, false);
+        check("a strap that never answers is not rebuilt forever", !p.rebuildSilentLink(true, false));
+        p.silentReset();
+        check("readings coming on clears the count", p.rebuildSilentLink(true, false));
+    }
+
     static void gattCases() {
         long[] mid = gattRun(fixed(0.5), 8);
         check("GATT delays at mid jitter: 2, 4, 8, 16, 30, 30 s",
@@ -170,6 +184,7 @@ public class ReconnectPolicyTest {
     }
 
     public static void main(String[] args) {
+        silentLinkCases();
         gattCases();
         relayCases();
         legacyParity();
