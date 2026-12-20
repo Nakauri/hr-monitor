@@ -942,7 +942,69 @@
     return out;
   }
 
-  const api = { sparkBuckets, parseSessionFilename, DATA_JUMP_GAP_MIN, dataJumpGaps, gapsOutsideData, mergeGaps, trimGapsByData, DAY_START_HOUR, localDateKeyFromEpoch, localDateLabel, isoAddDays, dayWindow, dayKeyOf, dayKeysSpanned, HR_SHIFT_DEFAULT, SUMMARY_SCHEMA_V, ELAPSED_MAX_START_MIN, ELAPSED_MAX_DRIFT_MIN, deriveFileStartEpoch, rowEpochFn, parseCSV, elapsedRule, rowElapsedMinFn, rollingTrailingMean, nearestRmssdAt, detectChillsWindows, summarizeCSV };
+  // A CSV text cell: one leading ' keeps a spreadsheet from running it as a formula, quotes keep commas and lines inside.
+  function csvTextCell(v) {
+    let s = String(v == null ? '' : v);
+    if (/^\s*[=+\-@]/.test(s) || /^[\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  // The readings in a chart range as CSV, one row each, on the clock the page shows. A missing value stays empty.
+  // o: hr, rmssd [{ x, y, ep }]; beats Map ep -> 'gap;gap'; marks [{ ep, label }]; posture [{ start, end, posture }] and
+  // lo, hi in chart minutes; originEp, the epoch of minute 0; openEnd leaves hi itself out (a whole day stops at midnight).
+  function readingsCsv(o) {
+    const inRange = (x) => x >= o.lo && (o.openEnd ? x < o.hi : x <= o.hi);
+    const rows = new Map();
+    const put = (list, key) => {
+      for (const p of list || []) {
+        if (p.y == null || !Number.isFinite(p.y) || p.ep == null || !inRange(p.x)) continue;
+        let r = rows.get(p.ep);
+        if (!r) rows.set(p.ep, r = { ep: p.ep, x: p.x, marks: [] });
+        if (r[key] == null) r[key] = p.y;
+      }
+    };
+    put(o.hr, 'hr');
+    put(o.rmssd, 'rmssd');
+    const readings = rows.size;
+    // A mark goes on the first reading of its second; with none there it gets a row of its own.
+    const bySecond = new Map();
+    for (const r of rows.values()) {
+      const k = Math.floor(r.ep / 1000), b = bySecond.get(k);
+      if (!b || r.ep < b.ep) bySecond.set(k, r);
+    }
+    for (const m of o.marks || []) {
+      const x = (m.ep - o.originEp) / 60000;
+      if (!Number.isFinite(x) || !inRange(x)) continue;
+      const k = Math.floor(m.ep / 1000);
+      let r = bySecond.get(k);
+      if (!r) {
+        r = { ep: m.ep, x, marks: [] };
+        bySecond.set(k, r);
+        rows.set(m.ep, r);
+      }
+      r.marks.push(m.label);
+    }
+    const two = (n) => String(n).padStart(2, '0');
+    const spans = o.posture || [];
+    const lines = ['Date,Time,Heart rate (BPM),HRV RMSSD (ms),Beat gaps (ms),Mark,Posture'];
+    for (const r of [...rows.values()].sort((a, b) => a.ep - b.ep)) {
+      const d = new Date(r.ep);
+      const sp = spans.find((q) => r.x >= q.start && r.x < q.end);
+      lines.push([
+        d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()),
+        two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()),
+        r.hr == null ? '' : r.hr,
+        r.rmssd == null ? '' : r.rmssd,
+        csvTextCell(o.beats && o.beats.get(r.ep)),
+        csvTextCell(r.marks.join('; ')),
+        csvTextCell(sp && sp.posture),
+      ].join(','));
+    }
+    const text = lines.join('\r\n') + '\r\n';
+    // Excel reads a file as UTF-8 only with the byte order mark; plain files go without it.
+    return { csv: (/[^\x00-\x7f]/.test(text) ? '\ufeff' : '') + text, readings };
+  }
+
+  const api = { csvTextCell, readingsCsv, sparkBuckets, parseSessionFilename, DATA_JUMP_GAP_MIN, dataJumpGaps, gapsOutsideData, mergeGaps, trimGapsByData, DAY_START_HOUR, localDateKeyFromEpoch, localDateLabel, isoAddDays, dayWindow, dayKeyOf, dayKeysSpanned, HR_SHIFT_DEFAULT, SUMMARY_SCHEMA_V, ELAPSED_MAX_START_MIN, ELAPSED_MAX_DRIFT_MIN, deriveFileStartEpoch, rowEpochFn, parseCSV, elapsedRule, rowElapsedMinFn, rollingTrailingMean, nearestRmssdAt, detectChillsWindows, summarizeCSV };
   root.AortiViewerParse = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
   // In the parse Worker (the page runs new Worker('./viewer-parse.js?v=' + SUMMARY_SCHEMA_V)): one summary per message.
