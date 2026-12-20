@@ -9135,7 +9135,11 @@ END SECTION MAP -->
       todo = need();
       for (const x of todo) xpMarkShort(job, windows, x.from, Math.max(x.to, x.from + 1));
     }
-    while (loadInFlight) await Promise.allSettled([loadInFlight]);
+    while (loadInFlight) {
+      xpStep(job, 'Waiting for your older days to load', 0, 0);
+      await Promise.race([Promise.allSettled([loadInFlight]), job.aborted]);
+    }
+    if (job.cancelled) throw XP_STOP;
     return !!driveAccessToken && !driveListed;
   }
   // Names the days inside the pick that a lost recording covers.
@@ -12876,6 +12880,8 @@ END SECTION MAP -->
       if (e.key === 'Escape' && !drivePop.hidden) { setPop(false); cloudBtn.focus(); }
     });
     window.addEventListener('resize', fitBar);
+    // The select takes its new width a frame after its words change, so the bar fits again then.
+    if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(fitBar)).observe(document.getElementById('view-select'));
     paintCloud();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBar);
     applyAutonomicClass();
