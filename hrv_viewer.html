@@ -8688,7 +8688,9 @@ END SECTION MAP -->
       el.innerHTML = head + itemsHtml;
       document.body.appendChild(el);
       const r = btn.getBoundingClientRect();
-      el.style.top = Math.round(r.bottom + 4) + 'px';
+      // The bar draws above menus: start below it, not inside it.
+      const bar = btn.closest('.vbar');
+      el.style.top = Math.round(Math.max(r.bottom, bar ? bar.getBoundingClientRect().bottom : 0) + 4) + 'px';
       el.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
     }
     const buttons = [...el.querySelectorAll('[role="menuitem"]')];

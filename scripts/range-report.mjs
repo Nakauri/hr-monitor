@@ -52,6 +52,7 @@ const MUTANTS = {
   'Custom keeps the empty days': ['pc', 'hrv_viewer.html', 'rr.sel = new Set(rrPeriod().dates.filter((d) => rr.cov.has(d)));', 'rr.sel = new Set(rrPeriod().dates);'],
   'Print during a read': ['pc', 'hrv_viewer.html', "&& !rr.loading && rr.rep && rrQ('#rp-pages .page')) rrPrintPrep();", "&& rr.rep && rrQ('#rp-pages .page')) rrPrintPrep();"],
   'half pages kept': ['pc', 'hrv_viewer.html', '    rr.rep = rep;\n    rr.packed = \'\';\n', '    rr.rep = rep;\n'],
+  'menu under the bar': ['pc', 'hrv_viewer.html', 'Math.max(r.bottom, bar ? bar.getBoundingClientRect().bottom : 0) + 4', 'r.bottom + 4'],
   'a failed pull waited on': ['backfill', 'hrv_viewer.html', 'return !!left && [...left].every((n) => st.failed.includes(n));', 'return false;'],
   'a missed recording not named': ['fail', 'hrv_viewer.html', 'if (want.includes(d) && dates.includes(own) && !failed.includes(own)) failed.push(own);', ''],
   'bar grows under the banner': ['phone', 'hrv_viewer.html', '@media (min-width: 900px) { #viewer-loading.shown ~ #view-report .xp-rail { top: 34px; height: calc(100vh - 56px - 34px - var(--demo-h, 0px)); } }', '#viewer-loading.shown ~ #view-report .xp-rail { top: 34px; height: calc(100vh - 56px - 34px - var(--demo-h, 0px)); }'],
@@ -202,9 +203,12 @@ async function partPc() {
   await openFromDay(dev, WEEK2[2]);
   const items = await page.$$eval('#share-menu > *', (els) => els.map((e) => e.getAttribute('role') === 'separator' ? '|' : e.textContent.trim()));
   ok(items.slice(-3).join() === '|,Week or month report,Custom CSV export', 'menu: Week or month report sits before Custom CSV export', JSON.stringify(items));
+  const menuTop = await page.evaluate(() => Math.round(document.getElementById('share-menu').getBoundingClientRect().top - document.querySelector('.vbar').getBoundingClientRect().bottom));
+  ok(menuTop >= 0, 'the share menu starts below the top bar, not under it', menuTop);
+  await shot(dev, 'pc-menu');
   await page.click('#share-menu [data-act="range"]');
   await settled(page);
-  const head = await page.evaluate(() => ({ hash: location.hash, title: document.getElementById('export-title').textContent, mode: document.querySelector('#rp-mode [aria-pressed="true"]').textContent, when: document.getElementById('rp-when').textContent }));
+  const head =await page.evaluate(() => ({ hash: location.hash, title: document.getElementById('export-title').textContent, mode: document.querySelector('#rp-mode [aria-pressed="true"]').textContent, when: document.getElementById('rp-when').textContent }));
   ok(head.hash === '#/report' && head.title === 'Report for my doctor' && head.mode === 'Week' && head.when === weekText(MON2), 'opens on the week of the day it came from', JSON.stringify(head));
   await shot(dev, 'pc-week');
 

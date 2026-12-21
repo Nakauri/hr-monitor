@@ -4766,8 +4766,12 @@ END SECTION MAP -->
         } catch (e) {}
       });
       pipWin.document.body.style.cssText = 'margin:0;background:#0a0a0a;display:flex;align-items:center;justify-content:center;padding:8px;';
+      // A width-less flex body lets the chart widen its own box on every resize; fill the window instead.
+      const prevW = widget.style.width;
+      widget.style.width = '100%';
       pipWin.document.body.appendChild(widget);
       pipWin.addEventListener('pagehide', function () {
+        widget.style.width = prevW;
         if (restorePoint && restorePoint.parentNode === parent) {
           parent.insertBefore(widget, restorePoint);
         } else if (parent) {

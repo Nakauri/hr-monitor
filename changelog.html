@@ -44,7 +44,11 @@
   .day h2 { margin: 0; padding-top: 10px; font-size: var(--t16); font-weight: 600; color: var(--text-dim); font-variant-numeric: tabular-nums; }
   .day-head .btn.icon { color: var(--text-dim); }
   .day-head .btn.icon:hover { color: var(--text); }
-  .copied { padding-top: 10px; font-size: var(--t14); color: var(--text); }
+  .copy-link { position: relative; }
+  .day-head .copy-link.done { color: var(--text); }
+  .copied { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px; border: 1px solid var(--border-control); border-radius: 6px; background: var(--bg-raised); box-shadow: var(--shadow-2); font-size: var(--t12); font-weight: 500; color: var(--text); pointer-events: none; animation: copied-in .16s ease-out; }
+  @keyframes copied-in { from { opacity: 0; transform: translate(-50%, 3px); } }
+  @media (prefers-reduced-motion: reduce) { .copied { animation: none; } }
   .entry { scroll-margin-top: 88px; }
   .entry + .entry { margin-top: var(--s5); }
   .entry h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin: 0 0 var(--s1); font-size: var(--t20); font-weight: 600; line-height: 1.3; }
@@ -602,12 +606,15 @@
       const url = location.origin + location.pathname + '#' + b.dataset.anchor;
       let ok = true;
       try { await navigator.clipboard.writeText(url); } catch (err) { ok = false; }
-      const head = b.parentElement;
-      let note = head.querySelector('.copied');
-      if (!note) { note = document.createElement('span'); note.className = 'copied'; note.setAttribute('role', 'status'); head.appendChild(note); }
+      // A bubble above the button and a check in place of the chain: the date line never moves.
+      const svg = b.querySelector('svg');
+      if (!b._chain) b._chain = svg.innerHTML;
+      let note = b.querySelector('.copied');
+      if (!note) { note = document.createElement('span'); note.className = 'copied'; note.setAttribute('role', 'status'); b.appendChild(note); }
       note.textContent = ok ? 'Link copied' : 'Could not copy';
+      if (ok) { svg.innerHTML = '<path d="M5 12.5l4.5 4.5L19 7.5"/>'; b.classList.add('done'); }
       clearTimeout(note._t);
-      note._t = setTimeout(() => note.remove(), 2000);
+      note._t = setTimeout(() => { note.remove(); svg.innerHTML = b._chain; b.classList.remove('done'); }, 2000);
     });
   })();
 </script>
