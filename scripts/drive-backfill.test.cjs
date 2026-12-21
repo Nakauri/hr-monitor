@@ -78,6 +78,8 @@ function world(code, nHours) {
       w.listings++;
       await tick(2);
       w.listedAt = Date.now();
+      // By count, not clock: a backfill pull can start in the same millisecond just before the listing returns.
+      w.listedIdx = w.starts.length;
       return new Map([...w.files].map(([n, f]) => [n, { id: f.id, modifiedTime: f.modifiedTime, size: f.size }]));
     },
     idbKeys: async () => [...w.store.keys()],
@@ -185,11 +187,10 @@ async function suite(code, only) {
     w.grow(grown, ' more');
     w.add(added, 'new hour');
     w.grow(L, ' v2');
-    const t0 = Date.now();
     const pr = await limit(w.ctx.driveSync({ poll: true, deferReload: true }), 15000);
     const tPoll = Date.now();
     ok(pr !== 'timeout' && !runEnd && w.store.size < 121, `T4 the poll resolves before the backfill ends (${w.store.size} of 122 stored at the poll's end)`);
-    const after = w.starts.filter((s) => s.at >= Math.max(t0, w.listedAt)).map((s) => s.name);
+    const after = w.starts.slice(w.listedIdx).map((s) => s.name);
     const firstThree = new Set(after.slice(0, 3));
     ok([grown, added, L].every((n) => firstThree.has(n)), 'T4 the poll pulls its grown and new files next: ' + after.slice(0, 4).join(' '));
     ok(pr && pr.changed === true, 'T4 the poll reports a change');
