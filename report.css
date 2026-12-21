@@ -44,7 +44,7 @@
 /* Running head and title */
 .rpt .runhead { display: flex; justify-content: space-between; gap: 16px; font-size: 7pt; color: var(--rp-ink-2); border-bottom: 1px solid var(--rp-rule); padding-bottom: 6px; margin-bottom: 16px; }
 .rpt .runhead b { color: var(--rp-ink); font-weight: 600; }
-.rpt h1.title { font-size: 15pt; font-weight: 600; margin: 0; letter-spacing: -.005em; line-height: 1.2; }
+.rpt h1.title, .rpt h2.title { font-size: 15pt; font-weight: 600; margin: 0; letter-spacing: -.005em; line-height: 1.2; }
 .rpt .span { font-size: 9pt; margin: 4px 0 0; }
 .rpt .span .q { color: var(--rp-ink-2); }
 .rpt .cover { font-size: 9pt; color: var(--rp-ink-2); margin: 4px 0 0; }
@@ -78,6 +78,12 @@
 .rpt .ax-b { font-size: 7pt; fill: var(--rp-ink); font-weight: 600; }
 .rpt .callout { font-size: 7pt; fill: var(--rp-ink); font-weight: 500; }
 .rpt .callout-dim { font-size: 7pt; fill: var(--rp-ink-2); }
+/* Week and month report (range-report.js): day rows, their figures, and the line that heads a continued page. */
+.rpt .rowlab { font-size: 8pt; font-weight: 600; fill: var(--rp-ink); }
+.rpt .rowsub { font-size: 7pt; fill: var(--rp-ink-2); }
+.rpt .num-b { font-size: 8pt; font-weight: 600; fill: var(--rp-ink); }
+.rpt .num-d { font-size: 7pt; fill: var(--rp-ink-2); }
+.rpt .cont { font-size: 9pt; color: var(--rp-ink-2); margin: 0 0 4px; }
 
 /* Legend */
 .rpt .legend { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px 16px; font-size: 7pt; color: var(--rp-ink-2); margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--rp-rule-2); }

@@ -31,6 +31,7 @@ on:
       - 'auth.js'
       - 'lifecycle-state.js'
       - 'report.css'
+      - 'range-report.js'
       - 'assets/fonts/**'
       - 'mobile/**'
       - '.github/workflows/build-android.yml'

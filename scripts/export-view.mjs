@@ -228,7 +228,7 @@ async function partPc() {
   const { page, f } = dev;
   await open(dev, FULL);
   const items = await page.$$eval('#share-menu > *', (els) => els.map((e) => e.getAttribute('role') === 'separator' ? '|' : e.textContent.trim()));
-  ok(items[items.length - 2] === '|' && items[items.length - 1] === 'Custom CSV export', 'menu: Custom CSV export comes last, after a separator', JSON.stringify(items));
+  ok(items.slice(-3).join() === '|,Week or month report,Custom CSV export', 'menu: the week and month report, then Custom CSV export, after a separator', JSON.stringify(items));
   await shot(dev, 'pc-menu');
   await page.click('#share-menu [data-act="custom"]');
   await page.waitForSelector('#view-export .xp-day.on');

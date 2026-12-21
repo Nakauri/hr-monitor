@@ -23,10 +23,11 @@ Search for a title to jump to its section.
 17. Day report (S44) BEGIN
 18. Day report (S44) END
 19. Custom CSV export
-20. Keyboard nav: ← / → move between adjacent sessions or days
-21. Utilities
-22. Demo mode
-23. Init
+20. Week and month report
+21. Keyboard nav: ← / → move between adjacent sessions or days
+22. Utilities
+23. Demo mode
+24. Init
 END SECTION MAP -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0a">
@@ -48,6 +49,7 @@ END SECTION MAP -->
 <script src="./relay-link.js"></script>
 <script src="./marks-drive.js"></script>
 <script src="./viewer-parse.js"></script>
+<script src="./range-report.js"></script>
 <link rel="stylesheet" href="./tokens.css">
 <link rel="stylesheet" href="./ui.css">
 <link rel="stylesheet" href="./report.css">
@@ -1520,6 +1522,7 @@ END SECTION MAP -->
   .vbar .export-bar { display: none; }
   .vbar.exporting > :not(.export-bar):not(.bar-spacer):not(.share-btn):not(.syncbar) { display: none; }
   .vbar.exporting .export-bar { display: inline-flex; }
+  .vbar.reporting > .share-btn { display: none; }
   .vbar h1.export-bar { margin: 0 0 0 var(--s2); font: 600 var(--t20)/1.2 var(--ui-face); }
   .vbar.exporting.exporting > h1.export-bar { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .xp-cals[inert], .xp-body[inert] { opacity: .6; }
@@ -1548,9 +1551,10 @@ END SECTION MAP -->
   .xp-day::before { content: ""; position: absolute; inset: auto 0 0 0; height: var(--lvl); background: #214036; }
   .xp-day span { position: relative; }
   .xp-day:hover { box-shadow: inset 0 0 0 1px var(--live); }
+  .xp-day:focus-visible { box-shadow: var(--focus-ring); }
   .xp-day.on { background: #459078; color: var(--on-fill); font-weight: 700; }
   .xp-day.on::before { background: var(--live); }
-  .xp-day.none { background: transparent; color: #7b7b7b; cursor: default; }
+  .xp-day.none { background: transparent; color: var(--text-dim); cursor: default; }
   .xp-day.none::before { display: none; }
   .xp-day.none:hover { box-shadow: none; }
   .xp-month.off .xp-pick { color: var(--text-dim); cursor: default; }
@@ -1565,7 +1569,7 @@ END SECTION MAP -->
   .xp-rail h2 { margin: 0; font-size: var(--t28); font-weight: 600; line-height: 1.15; text-wrap: balance; }
   .xp-picks { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
   .xp-more { background: transparent; border: 0; padding: 0 var(--s2); min-height: var(--target); color: var(--text); font: 500 var(--t14)/1.2 var(--ui-face); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-  #xp-addwin { padding-left: 0; }
+  #xp-addwin, #rp-addwin { padding-left: 0; }
   .xp-rail .segmented > button:focus-visible { box-shadow: var(--focus-ring); }
   .xp-lab { display: block; margin-bottom: var(--s2); font-weight: 600; font-size: var(--t16); }
   .xp-strip { position: relative; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; gap: 2px; height: 72px; margin-top: var(--s4); touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
@@ -1604,7 +1608,7 @@ END SECTION MAP -->
     .xp-win .field { flex: 1 1 7em; }
     .xp-win .late { flex: 1 0 100%; }
     .xp-key .wide { display: none; }
-    #viewer-loading.shown ~ #view-export .xp-rail, .xp-rail { position: fixed; inset: auto 0 0 0; height: auto; max-height: calc(100dvh - 72px); z-index: 20; border-left: 0; border-top: 1px solid var(--border-control); border-radius: 16px 16px 0 0; box-shadow: var(--shadow-3); }
+    #viewer-loading.shown ~ #view-export .xp-rail, #viewer-loading.shown ~ #view-report .xp-rail, .xp-rail { position: fixed; inset: auto 0 0 0; height: auto; max-height: calc(100dvh - 72px - var(--demo-h, 0px)); z-index: 20; border-left: 0; border-top: 1px solid var(--border-control); border-radius: 16px 16px 0 0; box-shadow: var(--shadow-3); }
     .xp-body { display: none; padding: var(--s2) var(--s4) var(--s4); }
     .xp-rail.open .xp-body { display: flex; }
     .xp-rail.open .xp-body:not(:has(.chip-removable)) > :first-child { display: none; }
@@ -1617,13 +1621,55 @@ END SECTION MAP -->
     .xp-rail.open .xp-sum { font-size: var(--t20); }
   }
   @media (prefers-reduced-motion: reduce) { .xp-fold svg, .xp-sum svg { transition: none; } }
+
+  /* Week and month report: the export screen's panel with the pages beside it; on a phone the panel is the bar at the bottom. */
+  #view-report { padding: 0; }
+  .rp-page { grid-template-areas: "pages rail"; }
+  .rp-page > .xp-rail { grid-area: rail; }
+  .rp-page > .rp-pages { grid-area: pages; min-width: 0; }
+  @media (min-width: 900px) { #viewer-loading.shown ~ #view-report .xp-rail { top: 34px; height: calc(100vh - 56px - 34px - var(--demo-h, 0px)); } }
+  #view-report .xp-body { gap: var(--s6); }
+  #view-report h2.xp-lab { margin: 0 0 var(--s3); font-size: var(--t16); line-height: 1.3; }
+  .rp-labrow { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s1); }
+  .rp-labrow h2.xp-lab { margin: 0; }
+  .rp-labrow .xp-more { margin-right: calc(var(--s2) * -1); }
+  #view-report .xp-more[aria-disabled="true"] { color: var(--text-dim); text-decoration: none; cursor: default; }
+  #view-report .btn[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+  .rp-nav { display: flex; align-items: center; gap: var(--s1); margin-top: var(--s3); }
+  .rp-nav .btn.icon { flex: 0 0 44px; }
+  .rp-when { flex: 1; text-align: center; font-weight: 600; font-size: var(--t16); font-variant-numeric: tabular-nums; }
+  #rp-mode { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr)); }
+  #rp-hm { display: grid; grid-template-columns: 1fr 1fr; }
+  #rp-quick { margin-bottom: var(--s4); }
+  #view-report .xp-range { margin: 0 0 var(--s4); }
+  #view-report .xp-range .field { flex: 1 1 8em; }
+  #view-report .xp-range .field input { width: 100%; }
+  #view-report .xp-months { grid-template-columns: 1fr; }
+  #view-report .xp-key { margin-top: var(--s4); font-size: var(--t14); }
+  #view-report .xp-rail .chip:focus-visible { box-shadow: var(--focus-ring); }
+  .rp-list { border-bottom: 1px solid var(--border); }
+  .rp-list .toggle { border-top: 1px solid var(--border); padding: var(--s3) 0; }
+  .rp-list .toggle .txt .t { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
+  .rp-list .pg { font-size: var(--t12); font-weight: 400; color: var(--text-dim); white-space: nowrap; }
+  .rp-list .d { margin-top: 2px; text-wrap: pretty; }
+  .rp-empty { margin: var(--s8) auto; max-width: 28em; text-align: center; color: var(--text-dim); }
+  #rp-pages { display: flex; flex-direction: column; gap: var(--s5); align-items: center; padding: var(--s5) 0 var(--s7); }
+  #rp-pages .page { box-shadow: 0 1px 6px rgba(0, 0, 0, .45); }
+  @media (max-width: 899px), (pointer: coarse) {
+    #view-report .xp-day { height: 44px; font-size: var(--t16); }
+    #view-report .xp-pick { min-height: 44px; line-height: 44px; }
+  }
+  @media (max-width: 899px) {
+    .rp-pages { padding-bottom: calc(var(--xp-bar, 166px) + var(--s3)); }
+    #view-report .xp-rail.open .xp-body > :first-child, #view-report .xp-rail.open h2.xp-lab { display: block; }
+  }
 </style>
 </head>
 <body>
 
 <header class="app-bar vbar ui" id="app-bar">
   <button class="btn icon export-bar" id="export-back" type="button" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <h1 class="export-bar">Custom CSV export</h1>
+  <h1 class="export-bar" id="export-title">Custom CSV export</h1>
   <a class="brand" href="/" aria-label="aorti.ca home">
     <svg class="aorti-nav-mark" viewBox="0 0 1779 1642" aria-hidden="true">
       <path d="M335.246 1288.39H597.239V1501.89H30.0461C6.76784 1501.89 -7.64139 1476.53 4.27458 1456.54L233.18 1072.39H441.775L335.246 1288.39ZM1774.22 1456.54C1786.14 1476.53 1771.73 1501.89 1748.45 1501.89H1181.24V1288.39H1444.25C1444.25 1288.39 1393.32 1190.51 1329.4 1072.39H1545.31L1774.22 1456.54ZM863.476 14.6427C875.11 -4.88088 903.383 -4.88093 915.018 14.6427L1429.12 877.393H1317.25L1304.25 850.394L1303.84 849.757C1286.76 823.042 1278.22 809.685 1266.5 810.385C1254.78 811.085 1247.89 825.364 1234.11 853.922L1222.79 877.393H1221.48C1210.32 857.809 1199.36 838.817 1188.78 820.774L1142.99 690.123C1126.2 642.237 1117.81 618.293 1103.28 618.629C1090.01 618.936 1082.79 639.236 1070.55 679.784C1046.68 675.779 974.839 465.032 921.527 342.432C913.121 305.965 906.446 287.643 894.512 287.215C887.644 286.969 882.089 292.76 876.513 304.539L876.248 304.395L875.4 306.964C869.736 319.716 863.963 338.625 856.69 363.64L790.748 563.395C762.975 661.556 740.801 631.976 712.248 588.395L712.156 588.403C710.618 584.591 708.986 582.083 707.116 580.781C700.623 576.259 692.074 575.99 685.31 580.095C681.914 582.156 679.005 587.924 675.801 597.869L537.945 877.393H349.377L863.476 14.6427Z" fill="#ffffff"/>
@@ -1719,6 +1765,7 @@ END SECTION MAP -->
   <div id="view-week" class="view hidden"></div>
   <div id="view-all" class="view hidden"></div>
   <div id="view-export" class="view ui hidden"></div>
+  <div id="view-report" class="view ui hidden"></div>
 </main>
 
 <script src="./diagnostics.js"></script>
@@ -2618,7 +2665,7 @@ END SECTION MAP -->
     await loadSessions({ reusePhone: true });
     const { view, arg } = parseHash();
     const day = view === 'day' ? (arg || shownDay) : null;
-    if (w.poll || (day && w.days.has(day)) || (w.batch && ['month', 'week', 'all', 'index', 'export'].includes(view))) await routeKeepScroll();
+    if (w.poll || (day && w.days.has(day)) || (w.batch && ['month', 'week', 'all', 'index', 'export'].includes(view)) || (view === 'report' && (w.batch || w.days.size))) await routeKeepScroll();
   }
 
   // Two-way sync. Reconciles Drive + local folder in both directions:
@@ -4528,6 +4575,7 @@ END SECTION MAP -->
     if (view !== 'session' && view !== 'day' && markersSheet && !markersSheet.closed) markersSheet.close('route');
     if (view !== 'session' && view !== 'day' && layersSheet && !layersSheet.closed) layersSheet.close('route');
     if (view !== 'export') xpCancel();
+    if (view !== 'report') rr.run++;
     switch (view) {
       case 'index': renderIndex(); showOnly('view-index'); break;
       case 'session': await renderSession(arg); showOnly('view-session'); break;
@@ -4536,6 +4584,7 @@ END SECTION MAP -->
       case 'week': renderWeek(arg); showOnly('view-week'); break;
       case 'all': renderAll(); showOnly('view-all'); break;
       case 'export': renderExport(); showOnly('view-export'); break;
+      case 'report': showOnly('view-report'); renderReport(); break;
       default: renderIndex(); showOnly('view-index');
     }
     syncBarNav(view, arg);
@@ -4587,11 +4636,13 @@ END SECTION MAP -->
     // isNativeApp here means the app without the PDF path.
     const isNativeApp = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) && !rptNativeOk();
     if (exportBtn) exportBtn.hidden = isNativeApp || id === 'empty-state';
-    ['empty-state', 'view-index', 'view-session', 'view-month', 'view-day', 'view-week', 'view-all', 'view-export'].forEach(v => {
+    ['empty-state', 'view-index', 'view-session', 'view-month', 'view-day', 'view-week', 'view-all', 'view-export', 'view-report'].forEach(v => {
       const el = document.getElementById(v);
       if (el) el.classList.toggle('hidden', v !== id);
     });
-    document.getElementById('app-bar').classList.toggle('exporting', id === 'view-export');
+    document.getElementById('app-bar').classList.toggle('exporting', id === 'view-export' || id === 'view-report');
+    document.getElementById('app-bar').classList.toggle('reporting', id === 'view-report');
+    document.getElementById('export-title').textContent = id === 'view-report' ? 'Report for my doctor' : 'Custom CSV export';
     if (id === 'empty-state') document.getElementById('empty-state').style.display = 'flex';
     else { const es = document.getElementById('empty-state'); if (es) es.style.display = 'none'; }
   }
@@ -8604,10 +8655,21 @@ END SECTION MAP -->
       : [['download', 'Download report (PDF)', '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>']];
     const head = '<div class="share-menu-head" id="share-menu-head"><span>Day report, ' + rptEsc(label) + '</span><span class="share-menu-count" data-pages="' + (loading ? 0 : count) + '">' + (loading ? 'Still loading' : rptPlural(count, 'page')) + '</span></div>';
     const itemsHtml = items.map(([act, text, path]) => '<button type="button" role="menuitem" data-act="' + act + '" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg><span>' + text + '</span></button>').join('')
-      + (parseHash().view === 'export' ? '' : '<div role="separator"></div><button type="button" role="menuitem" data-act="custom" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M4 15h16M10 10v10"/></svg><span>Custom CSV export</span></button>');
+      + '<div role="separator"></div>'
+      + (parseHash().view === 'report' ? '' : '<button type="button" role="menuitem" data-act="range" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 14h2M13 14h2M9 17h2"/></svg><span>Week or month report</span></button>')
+      + (parseHash().view === 'export' ? '' : '<button type="button" role="menuitem" data-act="custom" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M4 15h16M10 10v10"/></svg><span>Custom CSV export</span></button>');
     const run = (act) => {
       rptCloseMenu(true);
       if (act === 'custom') { openExport(iso); return; }
+      if (act === 'range') {
+        // The report opens on the week or month on screen; the week view's weeks start on a Sunday.
+        const h = parseHash(), day = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(h.arg || '') ? h.arg : iso;
+        const at = h.view === 'week' ? isoAddDays(day, 1 - new Date(day + 'T12:00:00Z').getUTCDay())
+          : h.view === 'month' ? (/^[0-9]{4}-[0-9]{2}$/.test(h.arg || '') ? h.arg + '-01' : iso)
+          : h.view === 'day' || h.view === 'session' ? iso : null;
+        openReport(at, h.view === 'month' ? 'month' : 'week');
+        return;
+      }
       if (loading) { UI.notice({ kind: 'info', text: 'This report needs days that are still loading from Drive.' }); return; }
       if (act === 'share' || act === 'save') rptShare(iso, act); else rptDownload(iso).catch(e => { console.warn('[report] print failed', e); UI.notice({ kind: 'error', text: 'Could not build the report.' }); rptClear(); });
     };
@@ -9401,6 +9463,643 @@ END SECTION MAP -->
       if (!isNaN(d.rmssd[i])) got.rmssd.push({ x, y: d.rmssd[i], ep });
     }
   }
+
+  // ===== Week and month report =====
+  // A report for many days: a week, a month, or any days and hours (Custom). Pages from range-report.js; each day's figures
+  // from its Day build and S61 rises, kept as one digest a day like S63's. Opened from the Share menu.
+  // checks: scripts/range-report.mjs.
+  const RR_V = 1;
+  const RR_MIN_ROWS = 4;
+  const RR_APP_PAGES = 20; // PdfPrinter.Plan.MAX_PAGES
+  const rr = { inited: false, mode: 'week', week: null, month: null, from: null, fromMode: null, merged: new Set(), sel: new Set(), some: false, wins: [[20 * 60, 21 * 60]], byHand: new Map(), drag: null, skip: false, tab: null, days: [], cov: new Map(), calHtml: '', back: false, run: 0, packed: '', nums: '', rep: null, busy: false, loading: false, dates: [] };
+  const rrQ = (s) => document.querySelector('#view-report ' + s);
+  const rrAll = (s) => [...document.querySelectorAll('#view-report ' + s)];
+  const rrMem = new Map();
+  const rrMonday = (iso) => isoAddDays(iso, -((new Date(iso + 'T12:00:00Z').getUTCDay() + 6) % 7));
+  const rrMonthName = (k) => XP_MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+  const rrNap = (ms) => new Promise((r) => setTimeout(r, ms));
+  // A day on the calendar counts before it is read in: the report waits for it rather than leave it out.
+  const rrHas = (d) => (sessionsByDate[d] || []).length > 0 || dayPending(d) || rr.cov.has(d);
+  const rrStuck = (d) => { const st = driveBackfill.run, left = st && st.dayFiles.get(d); return !!left && [...left].every((n) => st.failed.includes(n)); };
+  const rrBusy = (d) => (dayPending(d) && !rrStuck(d)) || loadInFlight || bfMergeWait || (driveSyncInFlight && !driveBackfill.active);
+
+  function openReport(iso, mode) {
+    if (parseHash().view === 'report') return;
+    rr.back = true;
+    rr.from = iso || null;
+    rr.fromMode = iso ? mode || 'week' : null;
+    rr.merged = new Set();
+    setHash('report');
+  }
+  function closeReport() {
+    rr.run++;
+    if (rr.back) { rr.back = false; history.back(); } else setHash('day');
+  }
+
+  // ---------- One digest a day: HR and HRV each wall-clock minute (NaN where none) and its sudden rises ----------
+  function rrSig(iso) {
+    const files = sessionsByDate[iso] || [];
+    return hashStr(JSON.stringify([RR_V, dayWindow(iso).start, files.map((fn) => { const s = sessionsIndex[fn] || {}; return [fn, s.hrCount, s.duration, s.startEpoch]; })]));
+  }
+  // null for a day with no files, 'failed' when a file did not load. Only days before today are stored.
+  async function rrDigest(iso) {
+    if (!(sessionsByDate[iso] || []).length) return null;
+    const sig = rrSig(iso), demo = isDemoMode(), key = (demo ? 'rr:demo:' : 'rr:real:') + iso, store = !demo && iso < localDateKeyToday();
+    const mem = rrMem.get(key);
+    if (mem && mem.sig === sig) return mem;
+    if (store) { try { const hit = await idbGet(key); if (hit && hit.sig === sig) { rrMem.set(key, hit); return hit; } } catch (e) { console.warn('[report] stored day unreadable', iso, e); } }
+    const had = !!virtualSessions['day:' + iso];
+    try {
+      const summary = await buildDaySession(iso);
+      const entry = virtualSessions['day:' + iso];
+      if (!summary || !entry) return 'failed';
+      const d = s61Result(summary, entry.data).d;
+      const m = new Float32Array(1440).fill(NaN), v = new Float32Array(1440).fill(NaN), rises = [];
+      // Minutes go to their clock time, so a day the clocks change still lines up with the others.
+      const wall = (ep) => { const t = new Date(ep); return t.getHours() * 60 + t.getMinutes(); };
+      if (d) {
+        for (let i = 0; i < d.n; i++) {
+          if (d.hr[i] == null && d.hrv[i] == null) continue;
+          const w = wall(d.dayStart + i * 60000);
+          if (d.hr[i] != null) m[w] = d.hr[i];
+          if (d.hrv[i] != null) v[w] = d.hrv[i];
+        }
+        for (const r of d.parts.rises) rises.push({ at: wall(d.dayStart + r.on * 1000), base: r.base, peak: r.peak, backMin: r.backMin, heldMin: r.heldMin });
+      }
+      const g = { sig, m, v, rises };
+      if (entry.loadFailed) return Object.assign(g, { partial: true });
+      rrMem.set(key, g);
+      if (store) { try { await idbSet(key, g); } catch (e) { console.warn('[report] day not stored', iso, e); } }
+      return g;
+    } finally {
+      if (!had && s61RouteKey() !== 'day:' + iso) { delete virtualSessions['day:' + iso]; _dayMemo.delete(iso); }
+    }
+  }
+
+  // ---------- The screen ----------
+  function rrPeriod() {
+    const weeks = [...new Set(rr.days.map(rrMonday))].sort(), months = [...new Set(rr.days.map((d) => d.slice(0, 7)))].sort();
+    if (rr.mode === 'week') {
+      const end = isoAddDays(rr.week, 6);
+      const when = xpShort(rr.week) + ' to ' + (end.slice(0, 7) === rr.week.slice(0, 7) ? +end.slice(8) : xpShort(end)) + ', ' + end.slice(0, 4);
+      return { dates: rrFill(rr.days.filter((d) => d >= rr.week && d <= end)), when, list: weeks, at: rr.week, unit: 'week' };
+    }
+    return { dates: rrFill(rr.days.filter((d) => d.startsWith(rr.month))), when: rrMonthName(rr.month), list: months, at: rr.month, unit: 'month' };
+  }
+  // Days with nothing recorded between the first and last recorded day stay in, so the page shows the hole.
+  function rrFill(ds) {
+    const out = [];
+    for (let d = ds[0]; ds.length && d <= ds[ds.length - 1]; d = isoAddDays(d, 1)) out.push(d);
+    return out;
+  }
+  // A week or month with no recordings is skipped: the nearest one at or before it opens.
+  function rrSettle(list, at) { return list.filter((x) => x <= at).pop() || list[0]; }
+  function rrDates() { return rr.mode === 'custom' ? [...rr.sel].filter((d) => rr.cov.has(d)).sort() : rrPeriod().dates; }
+  function rrWins() { return rr.mode === 'custom' && rr.some ? rr.wins : [[0, 1440]]; }
+  function rrPickText() {
+    const n = rrDates().length;
+    if (rr.mode !== 'custom') return rrPeriod().when;
+    return n ? xpPlural(n, 'day') + ', ' + (rr.some ? rr.wins.map(([a, b]) => xpClock(a) + '\u00a0to\u00a0' + xpClock(b)).join(', ') : 'all\u00a0day') : 'Pick some days';
+  }
+
+  function renderReport() {
+    const root = document.getElementById('view-report');
+    if (!root.firstChild) { root.innerHTML = rrShell(); rrBind(root); }
+    rr.cov = xpCoverage();
+    // While the first sync runs, days still on Drive or not yet read in count too: the report waits for them.
+    rr.days = [...rr.cov.keys()].filter(rrHas).sort();
+    if (!rr.days.length) { rrNums(['Nothing recorded yet']); return; }
+    const weeks = [...new Set(rr.days.map(rrMonday))].sort(), months = [...new Set(rr.days.map((d) => d.slice(0, 7)))].sort();
+    if (!rr.inited || rr.from) {
+      // From a day: its week and month. Otherwise the last full week and the latest month.
+      const day = rr.from || isoAddDays(rrMonday(localDateKeyToday()), -1);
+      rr.week = rrSettle(weeks, rrMonday(day));
+      rr.month = rrSettle(months, (rr.from || rr.days[rr.days.length - 1]).slice(0, 7));
+      if (rr.fromMode) rr.mode = rr.fromMode;
+      rr.fromMode = null;
+      rr.from = null;
+      rr.inited = true;
+    }
+    if (!weeks.includes(rr.week)) rr.week = rrSettle(weeks, rr.week);
+    if (!months.includes(rr.month)) rr.month = rrSettle(months, rr.month);
+    const html = rrCalendar();
+    if (html !== rr.calHtml) {
+      const f = rrQ('#rp-cal').contains(document.activeElement) ? document.activeElement : null;
+      const again = f && ['d', 'k'].filter((k) => f.dataset[k]).map((k) => '[data-' + k + '="' + f.dataset[k] + '"]')[0];
+      rrQ('#rp-cal').innerHTML = html;
+      rr.calHtml = html;
+      if (again && rrQ(again)) rrQ(again).focus({ preventScroll: true });
+    }
+    if (!rrQ('#rp-wins').firstChild) rrPaintWins();
+    rrPaintMode();
+    rrPaint();
+    rrRender();
+  }
+
+  function rrShell() {
+    const native = rptNativeOk(), today = localDateKeyToday();
+    return `<div class="xp-page rp-page">
+      <aside class="xp-rail rp-rail" id="rp-rail" aria-label="Your report">
+        <button class="xp-sum" type="button" id="rp-sum" aria-expanded="false" aria-controls="rp-body"><span></span>${XP_DOWN}</button>
+        <div class="xp-body" id="rp-body">
+          <div>
+            <div class="segmented" role="group" aria-label="Report period" id="rp-mode"><button type="button" data-m="week">Week</button><button type="button" data-m="month">Month</button><button type="button" data-m="custom">Custom</button></div>
+            <div class="rp-nav" id="rp-nav">
+              <button class="btn icon" type="button" id="rp-prev"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <span class="rp-when" id="rp-when"></span>
+              <button class="btn icon" type="button" id="rp-next"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+          </div>
+          <div class="rp-custom" id="rp-days" hidden>
+            <div class="rp-labrow"><h2 class="xp-lab" id="rp-ld">Days</h2><button class="xp-more" type="button" data-q="clear">Clear</button></div>
+            <div class="chip-row" style="--cols:2" id="rp-quick" role="group" aria-labelledby="rp-ld">
+              <button class="chip" type="button" data-q="7">Last 7 days</button>
+              <button class="chip" type="button" data-q="30">Last 30 days</button>
+              <button class="chip" type="button" data-q="all">All time</button>
+              <button class="chip" type="button" data-q="range" aria-expanded="false" aria-controls="rp-range">Between dates</button>
+            </div>
+            <div class="xp-range" id="rp-range" hidden>
+              <div class="field"><label for="rp-d1">From</label><input type="date" id="rp-d1" value="${today.slice(0, 8)}01"></div>
+              <div class="field"><label for="rp-d2">To</label><input type="date" id="rp-d2" value="${today}"></div>
+              <button class="btn" type="button" id="rp-addrange">Add these days</button>
+            </div>
+            <div class="xp-months" id="rp-cal"></div>
+            <div class="xp-key"><span data-textcheck><i class="rec"></i>Recorded, fuller means more hours</span><span><i class="in"></i>In your report</span></div>
+          </div>
+          <div class="rp-custom" id="rp-hrs" hidden>
+            <h2 class="xp-lab" id="rp-lh">Hours of each day</h2>
+            <div class="segmented" role="group" aria-labelledby="rp-lh" id="rp-hm"><button type="button" data-h="all">All day</button><button type="button" data-h="some">Only some hours</button></div>
+            <div id="rp-hours" hidden>
+              <div class="xp-strip" id="rp-strip" aria-hidden="true"></div>
+              <div class="xp-ticks" aria-hidden="true"><span>12 am</span><span>6 am</span><span>noon</span><span>6 pm</span><span>12 am</span></div>
+              <div id="rp-wins"></div>
+              <button class="xp-more" type="button" id="rp-addwin">Add more hours</button>
+            </div>
+          </div>
+          <div>
+            <h2 class="xp-lab" id="rp-ls">What to print</h2>
+            <div class="rp-list" id="rp-opts" role="group" aria-labelledby="rp-ls"></div>
+          </div>
+        </div>
+        <div class="xp-foot">
+          <div class="xp-prog" id="rp-prog" hidden><i></i></div>
+          <div class="xp-nums" id="rp-nums" role="status"></div>
+          <p class="xp-note warn" id="rp-applimit" hidden>The phone app makes up to ${RR_APP_PAGES} pages. Pick fewer days, or switch off a section.</p>
+          ${native && rptNativeSave() ? '<button class="btn block" type="button" id="rp-save" aria-describedby="rp-nums">Save to phone</button>' : ''}
+          <button class="btn primary block" type="button" id="rp-print" aria-describedby="rp-nums">${native ? 'Share PDF' : 'Print or save as PDF'}</button>
+        </div>
+      </aside>
+      <section class="rp-pages" aria-label="Pages">
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${RangeReport.HATCH_DEFS.replace(/^.*<defs>|<\/defs>.*$/g, '')}</defs></svg>
+        <div class="rpt" id="rp-pages"></div>
+      </section>
+    </div>`;
+  }
+
+  // The export screen's month grid, newest month first; days with nothing recorded cannot be picked.
+  function rrCalendar() {
+    const months = [...new Set(rr.days.map((d) => d.slice(0, 7)))].sort().reverse();
+    return months.map((k) => {
+      const y = +k.slice(0, 4), m = +k.slice(5, 7), n = new Date(y, m, 0).getDate(), lead = new Date(y, m - 1, 1).getDay();
+      let h = '<div class="xp-month"><button class="xp-pick" type="button" data-k="' + k + '">' + rrMonthName(k) + ' <span class="n"></span></button><div class="xp-dow" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="xp-grid">';
+      for (let d = 1; d <= n; d++) {
+        const iso = k + '-' + String(d).padStart(2, '0'), at = d === 1 && lead ? 'grid-column-start:' + (lead + 1) + ';' : '', c = rr.days.includes(iso) && rr.cov.get(iso);
+        if (!c) { h += '<div class="xp-day none" style="' + at + '"><span>' + d + '</span></div>'; continue; }
+        const min = c.h.reduce((a, b) => a + b, 0), hrs = Math.round(min / 60), known = min > 0 && !c.unknown;
+        const say = known ? (hrs ? xpPlural(hrs, 'hour') : 'under 1 hour') + ' recorded' : 'recorded';
+        h += '<button type="button" class="xp-day" tabindex="-1" data-d="' + iso + '" aria-label="' + XP_MONTHS[m - 1] + ' ' + d + ', ' + y + ', ' + say + '" style="' + at + '--lvl:' + (known ? Math.max(8, Math.round(min / 1440 * 100)) : 0) + '%"><span>' + d + '</span></button>';
+      }
+      return h + '</div></div>';
+    }).join('');
+  }
+  const rrMonthDays = (k) => rr.days.filter((d) => d.startsWith(k));
+  function rrTabStop(d) {
+    rr.tab = d;
+    for (const b of rrAll('.xp-day[tabindex="0"]')) b.tabIndex = -1;
+    const b = d && rrQ('[data-d="' + d + '"]');
+    if (b) b.tabIndex = 0;
+  }
+  function rrHourOn(h) { return !rr.some || rr.wins.some(([a, b]) => (a < b ? a < h * 60 + 60 && b > h * 60 : a < h * 60 + 60 || b > h * 60)); }
+  // Arrows at the ends stay focusable and say they cannot go further.
+  function rrOff(el, off) { if (off) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled'); }
+
+  function rrPaintMode() {
+    for (const b of rrAll('[data-m]')) b.setAttribute('aria-pressed', b.dataset.m === rr.mode);
+    const custom = rr.mode === 'custom';
+    rrQ('#rp-nav').hidden = custom;
+    for (const el of rrAll('.rp-custom')) el.hidden = !custom;
+    rrQ('#rp-sum span').textContent = rrPickText();
+    if (custom) return;
+    const pr = rrPeriod(), i = pr.list.indexOf(pr.at), when = rrQ('#rp-when');
+    when.textContent = pr.when;
+    // Spoken from the first change on, not when the screen opens.
+    if (rr.announce) when.setAttribute('aria-live', 'polite');
+    rrOff(rrQ('#rp-prev'), i <= 0);
+    rrOff(rrQ('#rp-next'), i >= pr.list.length - 1);
+    rrQ('#rp-prev').setAttribute('aria-label', 'Earlier ' + pr.unit);
+    rrQ('#rp-next').setAttribute('aria-label', 'Later ' + pr.unit);
+  }
+  function rrPaint() {
+    for (const b of rrAll('.xp-day[data-d]')) { const on = rr.sel.has(b.dataset.d); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    if (!rr.days.includes(rr.tab)) rrTabStop([...rr.sel].sort().pop() || rr.days[rr.days.length - 1]); else rrTabStop(rr.tab);
+    for (const b of rrAll('.xp-pick')) {
+      const a = rrMonthDays(b.dataset.k), n = a.filter((d) => rr.sel.has(d)).length;
+      b.setAttribute('aria-pressed', n === 0 ? 'false' : n === a.length ? 'true' : 'mixed');
+      b.querySelector('.n').textContent = (n ? n + ' of ' : '') + xpPlural(a.length, 'day');
+    }
+    // Clear stays in place: hiding it would move the calendar under the pointer.
+    rrOff(rrQ('[data-q="clear"]'), !rr.sel.size);
+    rrQ('#rp-hours').hidden = !rr.some;
+    for (const b of rrAll('[data-h]')) b.setAttribute('aria-pressed', (b.dataset.h === 'some') === rr.some);
+    const by = new Array(24).fill(0), n = rr.sel.size;
+    for (const d of rr.sel) { const c = rr.cov.get(d); if (c) c.h.forEach((v, h) => { by[h] += v; }); }
+    rrQ('#rp-strip').innerHTML = by.map((v, h) => '<div class="' + (rrHourOn(h) ? 'on' : '') + '"><i style="height:' + (n ? Math.max(4, v / (n * 60) * 100) : 4) + '%"></i></div>').join('');
+    rrQ('#rp-sum span').textContent = rrPickText();
+  }
+  function rrPaintWins() {
+    const many = rr.wins.length > 1;
+    rrQ('#rp-wins').innerHTML = rr.wins.map(([a, b], i) => {
+      const of = many ? ', hours ' + (i + 1) : '';
+      return '<div class="xp-win"><span class="field"><input type="time" value="' + xpTime(a) + '" data-w="' + i + '" data-e="0" aria-label="From' + of + '"></span><span>to</span>'
+        + '<span class="field"><input type="time" value="' + xpTime(b) + '" data-w="' + i + '" data-e="1" aria-label="To' + of + '"></span><button class="btn icon ghost" type="button" data-wx="' + i + '" aria-label="Take out these hours">' + XP_X + '</button>'
+        + '<span class="late"' + (xpLate([a, b]) ? '' : ' hidden') + '>Runs past midnight into the next day.</span></div>';
+    }).join('');
+  }
+  // The status line is written only when it changes, so a screen reader hears what changed.
+  function rrNums(parts) {
+    const html = parts.map((t) => '<span>' + t + '</span>').join('');
+    if (html === rr.nums) return;
+    rr.nums = html;
+    rrQ('#rp-nums').innerHTML = html;
+  }
+  function rrProgress(text, n, total) {
+    const bar = rrQ('#rp-prog');
+    bar.hidden = !total;
+    if (total) bar.firstChild.style.transform = 'scaleX(' + (n / total) + ')';
+    rrNums([text]);
+  }
+  function rrCanPrint(on) {
+    for (const id of ['#rp-print', '#rp-save']) { const b = rrQ(id); if (b) rrOff(b, !on); }
+  }
+
+  const rrIsOn = (s) => (rr.byHand.has(s.id) ? rr.byHand.get(s.id) : s.on);
+  function rrOpts(pagesOf) {
+    const list = rr.rep ? rr.rep.sections : RangeReport.make({ day: () => null }).build([localDateKeyToday()], [[0, 1440]]).sections;
+    const live = !!(rr.rep && rr.rep.sum.rec);
+    const html = list.map((s) => {
+      const id = 'rp-o-' + s.id, pg = pagesOf && pagesOf[s.id];
+      return '<button type="button" class="toggle" role="switch" data-id="' + s.id + '" aria-checked="' + rrIsOn(s) + '"' + (live ? '' : ' aria-disabled="true"')
+        + ' aria-labelledby="' + id + '" aria-describedby="' + id + '-p ' + id + '-d"><span class="txt"><span class="t"><span id="' + id + '">' + s.label + '</span><span class="pg" id="' + id + '-p">' + (pg ? 'page ' + pg : '') + '</span></span>'
+        + '<span class="d" id="' + id + '-d" data-textcheck>' + s.desc + '</span></span><span class="track" aria-hidden="true"></span></button>';
+    }).join('');
+    // Rebuilt only when it changes, so focus on a switch survives a background render.
+    if (html !== rr.optsHtml) { rr.optsHtml = html; rrQ('#rp-opts').innerHTML = html; }
+  }
+
+  async function rrRender() {
+    try { await rrBuild(); } catch (e) {
+      console.warn('[report] build failed', e);
+      rrQ('#rp-prog').hidden = true;
+      rrNums(['Could not build the report']);
+      rrCanPrint(false);
+    }
+  }
+  // Loads the picked days' digests, then builds and packs the pages. A newer call stops an older one.
+  async function rrBuild() {
+    const run = ++rr.run, dates = rrDates(), wins = rrWins();
+    rr.dates = dates;
+    if (!dates.length) {
+      rr.rep = null; rr.packed = '';
+      rrQ('#rp-pages').innerHTML = '<p class="rp-empty">Pick some days to see the report.</p>';
+      rrQ('#rp-prog').hidden = true;
+      rrNums(['No days picked yet']);
+      rrCanPrint(false);
+      rrOpts();
+      return;
+    }
+    const late = RangeReport.spansOf(wins).some(([, b]) => b > 1440);
+    const want = [...new Set(dates.concat(late ? dates.map((d) => isoAddDays(d, 1)) : []))].filter(rrHas).sort();
+    const got = new Map(), failed = [];
+    rr.loading = true;
+    rrCanPrint(false);
+    try {
+      backfillPromote(want);
+      let n = 0;
+      for (const d of want) {
+        const ready = () => (sessionsByDate[d] || []).length > 0 && sessionsByDate[d].every((fn) => sessionsIndex[fn]);
+        const held = !ready() || dayPending(d);
+        while (held && rrBusy(d)) {
+          rrProgress('Getting ' + xpShort(d) + ' from Drive', n, want.length);
+          await rrNap(400);
+          if (run !== rr.run) return;
+        }
+        // A day pulled but not yet read in is read in now, ahead of the sync's next batch.
+        if (held && !ready() && driveBackfill.active && !rr.merged.has(d)) {
+          rr.merged.add(d);
+          rrProgress('Getting ' + xpShort(d) + ' from Drive', n, want.length);
+          await backfillMerge('day', d);
+          if (run !== rr.run) return;
+        }
+        while (held && rrBusy(d)) { await rrNap(200); if (run !== rr.run) return; }
+        const key = (isDemoMode() ? 'rr:demo:' : 'rr:real:') + d, mem = rrMem.get(key);
+        const fresh = !(mem && mem.sig === rrSig(d));
+        if (fresh) rrProgress('Reading ' + xpShort(d) + ', ' + (n + 1) + ' of ' + want.length + ' days', n, want.length);
+        let g = null;
+        try { g = await rrDigest(d); } catch (e) { console.warn('[report] day failed', d, e); g = 'failed'; }
+        if (run !== rr.run) return;
+        // A morning after a picked day belongs to that day's row.
+        const own = dates.includes(d) ? d : isoAddDays(d, -1);
+        if (g === 'failed' || (held && !g) || (g && g.partial) || (held && (!ready() || dayPending(d)))) { if (!failed.includes(own)) failed.push(own); }
+        if (g === 'failed' || (held && !g)) g = null;
+        got.set(d, g);
+        n++;
+        // A day read from its recordings gives the screen a turn before the next one.
+        if (fresh) await rrNap(0);
+        if (run !== rr.run) return;
+      }
+    } finally {
+      if (run === rr.run) { rr.loading = false; rrQ('#rp-prog').hidden = true; }
+    }
+    if (parseHash().view !== 'report') return;
+    const on = (s) => rrIsOn(s);
+    // Recordings still only on Drive leave their hours short; the cover says so.
+    for (const x of xpMissing()) for (const d of [dayKeyOf(x.from), dayKeyOf(x.to - 1)]) {
+      const own = dates.includes(d) ? d : isoAddDays(d, -1);
+      if (want.includes(d) && dates.includes(own) && !failed.includes(own)) failed.push(own);
+    }
+    const t = new Date(), nowMin = dates.includes(localDateKeyToday()) ? t.getHours() * 60 + t.getMinutes() : 0;
+    const key = JSON.stringify([dates, wins, [...rr.byHand], nowMin, failed, want.map((d) => { const g = got.get(d); return g ? g.sig : null; })]);
+    if (key === rr.packed && rrQ('#rp-pages .page')) { rrFinish(); return; }
+    const rep = RangeReport.make({ day: (iso) => got.get(iso) || null }).build(dates, wins, { now: { iso: localDateKeyToday(), min: t.getHours() * 60 + t.getMinutes() } });
+    failed.sort();
+    const shortNote = failed.length ? ' ' + failed.slice(0, 6).map(xpShort).join(', ') + (failed.length > 6 ? ' and ' + (failed.length - 6) + ' more' : '') + (failed.length === 1 ? ' is short: some of its recordings failed to load.' : ' are short: some of their recordings failed to load.') : '';
+    rep.cover += shortNote;
+    rr.rep = rep;
+    rr.packed = '';
+    if (!rep.sum.rec) {
+      rrQ('#rp-pages').innerHTML = '<p class="rp-empty">Nothing was recorded in those hours on these days.' + shortNote + '</p>';
+      rrNums(['Nothing recorded in those hours']);
+      rrCanPrint(false);
+      rrOpts();
+      return;
+    }
+    rrPack(rep, rep.sections.filter(on));
+    rr.packed = key;
+    rrFinish();
+  }
+  function rrFinish() {
+    const pages = rrAll('#rp-pages .page'), first = {};
+    pages.forEach((p, i) => p.querySelectorAll('.sec-box').forEach((b) => { if (!(b.dataset.id in first)) first[b.dataset.id] = i + 1; }));
+    const big = rptNativeOk() && pages.length > RR_APP_PAGES;
+    rrQ('#rp-applimit').hidden = !big;
+    const n = rr.dates.length;
+    rrNums(['<b>' + xpPlural(pages.length, 'page') + '</b>' + (rr.mode === 'custom' ? ' · ' + xpPlural(n, 'day') : ''), 'US Letter']);
+    rrCanPrint(pages.length > 0 && !big);
+    rrOpts(first);
+    rrFit();
+  }
+
+  function rrNewPage(rep, first) {
+    const p = document.createElement('section');
+    p.className = 'page';
+    const printed = new Date().toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    p.innerHTML = '<div class="runhead"><span><b>Heart rate and HRV</b> · ' + rep.head + '</span><span>' + rep.kind + '</span></div>'
+      + (first ? '<h2 class="title">' + rep.title + '</h2><p class="span">' + rep.span + '</p><p class="cover">' + rep.cover + '</p>' : '<p class="cont">' + rep.title + ', continued</p>')
+      + '<div class="flow"></div><div class="foot"><div class="bar"><span>Recorded with aorti · exported ' + printed + '</span><b class="pgno"></b></div></div>';
+    rrQ('#rp-pages').appendChild(p);
+    return p;
+  }
+  const rrFits = (p) => p.querySelector('.flow').getBoundingClientRect().bottom <= p.querySelector('.foot').getBoundingClientRect().top - 24;
+  // Sections fill pages in order. A table or list of day charts that overruns keeps the rows that fit; the rest go on,
+  // under the same heading, on the next page. Pages are packed at full size, then shrunk to their column.
+  function rrPack(rep, list) {
+    const host = rrQ('#rp-pages');
+    host.style.zoom = '';
+    host.innerHTML = '';
+    let page = rrNewPage(rep, true);
+    const queue = list.map((s) => { const box = document.createElement('div'); box.className = 'sec-box'; box.dataset.id = s.id; box.innerHTML = s.html(); return box; });
+    while (queue.length) {
+      const box = queue.shift(), flow = page.querySelector('.flow');
+      flow.appendChild(box);
+      if (rrFits(page)) continue;
+      const rowsEl = box.querySelector('table.t tbody, .rows'), rows = rowsEl ? [...rowsEl.children] : [];
+      let keep = 0;
+      if (rows.length > RR_MIN_ROWS) {
+        // The most rows that fit, by halving: a year of rows takes a few layouts a page, not hundreds.
+        let lo = RR_MIN_ROWS, hi = rows.length - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          rowsEl.replaceChildren(...rows.slice(0, mid));
+          if (rrFits(page)) { keep = mid; lo = mid + 1; } else hi = mid - 1;
+        }
+      }
+      if (keep) {
+        rowsEl.replaceChildren(...rows.slice(0, keep));
+        const rest = box.cloneNode(true);
+        box.querySelectorAll('.tail').forEach((x) => x.remove());
+        const h = rest.querySelector('h2.sec span');
+        if (h && !/continued$/.test(h.textContent)) h.textContent += ', continued';
+        rest.querySelectorAll('.legend, .readouts').forEach((x) => x.remove());
+        rest.querySelector('table.t tbody, .rows').replaceChildren(...rows.slice(keep));
+        queue.unshift(rest);
+        page = rrNewPage(rep, false);
+        continue;
+      }
+      if (rowsEl) rowsEl.replaceChildren(...rows);
+      if (flow.children.length > 1) {
+        box.remove();
+        page = rrNewPage(rep, false);
+        queue.unshift(box);
+      }
+    }
+    const pages = rrAll('#rp-pages .page');
+    pages.forEach((p, i) => { p.querySelector('.pgno').textContent = 'Page ' + (i + 1) + ' of ' + pages.length; });
+  }
+  function rrFit() {
+    const host = rrQ('#rp-pages'), w = rrQ('.rp-pages').clientWidth;
+    if (w) host.style.zoom = String(Math.min(1, (w - 16) / 816));
+  }
+
+  // ---------- Printing: the browser's print view on the web, a PDF through the app's share sheet ----------
+  function rrFileName() { const d = rr.dates; return 'aorti-report-' + d[0] + (d.length > 1 ? '-to-' + d[d.length - 1] : ''); }
+  // The pages alone in the print host. The screen's hatch steps aside, since url(#rr-hatch) takes the first one.
+  function rrPrintPrep() {
+    let host = document.getElementById('report-print');
+    if (!host) { host = document.createElement('div'); host.id = 'report-print'; host.className = 'rpt'; host.setAttribute('aria-hidden', 'true'); document.body.appendChild(host); }
+    host.hidden = false;
+    host.innerHTML = RangeReport.HATCH_DEFS;
+    for (const p of rrAll('#rp-pages .page')) host.appendChild(p.cloneNode(true));
+    const scr = document.querySelector('#view-report pattern#rr-hatch');
+    if (scr) { scr.id = 'rr-hatch-screen'; window.addEventListener('afterprint', () => { scr.id = 'rr-hatch'; }, { once: true }); }
+    if (rptTitle == null) rptTitle = document.title;
+    document.title = 'aorti report ' + rr.dates[0] + (rr.dates.length > 1 ? ' to ' + rr.dates[rr.dates.length - 1] : '');
+    document.body.classList.add('rpt-printing');
+  }
+  function rrPrint() { rrPrintPrep(); window.print(); }
+  // The browser's own Print on this screen prints the report too.
+  window.addEventListener('beforeprint', () => {
+    if (parseHash().view === 'report' && !document.body.classList.contains('rpt-printing') && !rr.loading && rr.rep && rrQ('#rp-pages .page')) rrPrintPrep();
+  });
+  async function rrNative(mode) {
+    rr.busy = true;
+    rrCanPrint(false);
+    try {
+      const css = (await rptFontFaces()) + rptSheetCss();
+      const pages = [];
+      for (const p of rrAll('#rp-pages .page')) {
+        const c = p.cloneNode(true);
+        c.insertAdjacentHTML('afterbegin', RangeReport.HATCH_DEFS);
+        pages.push(await rptRaster(c, css));
+      }
+      const opts = { pages, filename: rrFileName() + '.pdf' };
+      if (mode === 'save') {
+        const r = await window.__aortiNativePdf.save(opts);
+        if (r && r.saved) UI.notice({ kind: 'info', text: 'Saved' });
+      } else await window.__aortiNativePdf.print({ ...opts, share: true });
+    } catch (e) {
+      console.warn('[report] native PDF failed', e);
+      UI.notice({ kind: 'error', text: mode === 'save' ? 'Could not save the PDF. Try again.' : 'Could not make the PDF. Try again.' });
+    } finally {
+      rr.busy = false;
+      rrFinish();
+    }
+  }
+
+  function rrChanged() { rrPaint(); rrRender(); }
+  function rrBind(root) {
+    const on = (sel, ev, fn) => root.querySelector(sel).addEventListener(ev, fn);
+    const off = (el) => el.getAttribute('aria-disabled') === 'true';
+    for (const b of rrAll('[data-m]')) b.addEventListener('click', () => {
+      if (b.dataset.m === rr.mode) return;
+      if (b.dataset.m === 'custom') rr.sel = new Set(rrPeriod().dates.filter((d) => rr.cov.has(d)));
+      rr.mode = b.dataset.m;
+      rr.announce = true;
+      rrPaintMode();
+      rrChanged();
+    });
+    const step = (by) => {
+      const pr = rrPeriod(), i = pr.list.indexOf(pr.at) + by;
+      if (i < 0 || i >= pr.list.length) return;
+      rr[pr.unit] = pr.list[i];
+      rr.announce = true;
+      rrPaintMode();
+      rrRender();
+    };
+    on('#rp-prev', 'click', () => step(-1));
+    on('#rp-next', 'click', () => step(1));
+
+    // Picking days: a tap picks or drops one day, a drag picks a stretch, a month's name picks the month.
+    const stretch = (a, b) => { if (a > b) [a, b] = [b, a]; return rr.days.filter((d) => d >= a && d <= b); };
+    const dragTo = (to) => { rr.drag.to = to; rr.sel = new Set(rr.drag.base); stretch(rr.drag.from, to).forEach((d) => (rr.drag.on ? rr.sel.add(d) : rr.sel.delete(d))); rrPaint(); };
+    on('#rp-cal', 'pointerdown', (e) => {
+      const b = e.target.closest('.xp-day[data-d]');
+      if (!b || e.pointerType !== 'mouse' || e.button) return;
+      e.preventDefault();
+      b.focus({ preventScroll: true });
+      rr.drag = { from: b.dataset.d, on: !rr.sel.has(b.dataset.d), base: new Set(rr.sel) };
+      dragTo(b.dataset.d);
+    });
+    const hourAt = (e) => { const r = rrQ('#rp-strip').getBoundingClientRect(); return Math.max(0, Math.min(23, Math.floor((e.clientX - r.left) / r.width * 24))); };
+    let strip = null;
+    const stripTo = (e) => { const b = hourAt(e), lo = Math.min(strip.from, b), hi = Math.max(strip.from, b) + 1; rr.wins = [[lo * 60, hi * 60 % 1440]]; rrPaintWins(); rrPaint(); strip.moved = true; };
+    // A finger may be scrolling the sheet: it sets hours on a tap or once it moves sideways.
+    on('#rp-strip', 'pointerdown', (e) => {
+      if (e.button) return;
+      strip = { from: hourAt(e), x: e.clientX, y: e.clientY, wait: e.pointerType !== 'mouse' };
+      if (strip.wait) return;
+      e.preventDefault();
+      stripTo(e);
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (rr.drag) { const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest('#view-report .xp-day[data-d]'); if (c && c.dataset.d !== rr.drag.to) dragTo(c.dataset.d); }
+      if (strip && strip.wait && Math.abs(e.clientX - strip.x) > 8 && Math.abs(e.clientX - strip.x) > Math.abs(e.clientY - strip.y)) strip.wait = false;
+      if (strip && !strip.wait) stripTo(e);
+    });
+    // The pages rebuild once a drag ends, not on every day it crosses.
+    const drop = (e) => {
+      if (strip && strip.wait && e.type === 'pointerup' && Math.abs(e.clientY - strip.y) < 8) stripTo(e);
+      if (strip && strip.moved) rrRender();
+      strip = null;
+      if (!rr.drag) return;
+      rr.drag = null;
+      rr.skip = true;
+      setTimeout(() => { rr.skip = false; }, 0);
+      rrRender();
+    };
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', drop);
+    on('#rp-cal', 'click', (e) => {
+      const d = e.target.closest('.xp-day[data-d]'), p = e.target.closest('.xp-pick');
+      const toggle = (list) => { const add = !list.every((x) => rr.sel.has(x)); list.forEach((x) => (add ? rr.sel.add(x) : rr.sel.delete(x))); rrChanged(); };
+      if (d) { if (!rr.skip) toggle([d.dataset.d]); } else if (p) toggle(rrMonthDays(p.dataset.k));
+    });
+    on('#rp-cal', 'focusin', (e) => { if (e.target.dataset.d) rrTabStop(e.target.dataset.d); });
+    on('#rp-cal', 'keydown', (e) => {
+      const d = e.target.dataset.d, by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, PageUp: -28, PageDown: 28 }[e.key];
+      if (!d || !by || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      const to = isoAddDays(d, by), next = by < 0 ? rr.days.filter((x) => x <= to).pop() : rr.days.find((x) => x >= to);
+      if (next) rrQ('[data-d="' + next + '"]').focus();
+    });
+    on('#rp-days', 'click', (e) => {
+      const b = e.target.closest('[data-q]');
+      if (!b || off(b)) return;
+      const q = b.dataset.q;
+      if (q === 'range') { const r = rrQ('#rp-range'); r.hidden = !r.hidden; b.setAttribute('aria-expanded', !r.hidden); return; }
+      const from = q === 'all' ? '' : q === 'clear' ? '9999' : isoAddDays(localDateKeyToday(), 1 - q);
+      rr.sel = new Set(rr.days.filter((d) => d >= from));
+      rrChanged();
+      if (q === 'clear') rrQ('[data-q="7"]').focus({ preventScroll: true });
+    });
+    on('#rp-addrange', 'click', () => {
+      const a = rrQ('#rp-d1').value, b = rrQ('#rp-d2').value;
+      if (!a || !b) { UI.toast('Pick both dates first.'); return; }
+      const days = stretch(a, b);
+      if (!days.length) { UI.toast('Nothing was recorded between those dates.'); return; }
+      days.forEach((d) => rr.sel.add(d));
+      rrChanged();
+    });
+    for (const b of rrAll('[data-h]')) b.addEventListener('click', () => { rr.some = b.dataset.h === 'some'; rrChanged(); });
+    on('#rp-wins', 'change', (e) => {
+      const t = e.target;
+      if (!t.value) return;
+      const [h, m] = t.value.split(':').map(Number), w = rr.wins[+t.dataset.w];
+      w[+t.dataset.e] = h * 60 + m;
+      t.closest('.xp-win').querySelector('.late').hidden = !xpLate(w);
+      rrChanged();
+    });
+    // A box left empty goes back to the hour still in force.
+    on('#rp-wins', 'focusout', (e) => { const t = e.target; if (t.dataset.w && !t.value) t.value = xpTime(rr.wins[+t.dataset.w][+t.dataset.e]); });
+    on('#rp-wins', 'click', (e) => {
+      const b = e.target.closest('[data-wx]');
+      if (!b) return;
+      rr.wins.splice(+b.dataset.wx, 1);
+      if (!rr.wins.length) { rr.some = false; rr.wins = [[20 * 60, 21 * 60]]; }
+      rrPaintWins();
+      rrChanged();
+      rrQ(rr.some ? '#rp-addwin' : '[data-h="all"]').focus({ preventScroll: true });
+    });
+    on('#rp-addwin', 'click', () => { rr.wins.push([8 * 60, 9 * 60]); rrPaintWins(); rrChanged(); });
+    // A switch put back to its default follows the number of days again.
+    on('#rp-opts', 'click', (e) => {
+      const b = e.target.closest('button[data-id]');
+      if (!b || off(b) || !rr.rep) return;
+      const s = rr.rep.sections.find((x) => x.id === b.dataset.id), now = b.getAttribute('aria-checked') !== 'true';
+      if (now === s.on) rr.byHand.delete(s.id); else rr.byHand.set(s.id, now);
+      rrRender().then(() => { const again = rrQ('[data-id="' + s.id + '"]'); if (again) again.focus({ preventScroll: true }); });
+    });
+    on('#rp-sum', 'click', () => { const o = rrQ('#rp-rail').classList.toggle('open'); rrQ('#rp-sum').setAttribute('aria-expanded', o); });
+    on('#rp-print', 'click', (e) => {
+      if (off(e.currentTarget) || rr.busy || rr.loading) return;
+      if (rptNativeOk()) rrNative('share'); else rrPrint();
+    });
+    const save = root.querySelector('#rp-save');
+    if (save) save.addEventListener('click', () => { if (!off(save) && !rr.busy && !rr.loading) rrNative('save'); });
+    window.addEventListener('resize', () => { if (parseHash().view === 'report') rrFit(); });
+    // On a phone the closed bar's height sets the room under the pages and the place of messages.
+    if (window.ResizeObserver) new ResizeObserver(() => { const r = rrQ('#rp-rail'); if (r.offsetHeight && !r.classList.contains('open')) document.documentElement.style.setProperty('--xp-bar', r.offsetHeight + 'px'); }).observe(rrQ('#rp-rail'));
+  }
+  window.__aortiRangeReport = { state: rr, digest: rrDigest, render: rrRender };
 
   // ===== Keyboard nav: ← / → move between adjacent sessions or days =====
   function setupKeyboardNav() {
@@ -13018,7 +13717,7 @@ END SECTION MAP -->
         openViewerSettings(e.currentTarget);
       }
     });
-    document.getElementById('export-back').addEventListener('click', closeExport);
+    document.getElementById('export-back').addEventListener('click', () => { if (parseHash().view === 'report') closeReport(); else closeExport(); });
     document.getElementById('export-report').addEventListener('click', () => { rptOpenMenu().catch(e => console.warn('[report] menu failed', e)); });
     // Summary-bar collapse toggle (mobile only). Same pattern as the
     // section/insight carets in this file: tap anywhere on the bar to
